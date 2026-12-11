@@ -16,6 +16,8 @@
 
 namespace mod_hndvideo\local;
 
+// The attribute comes first: Moodle 4.5 reads @covers from the docblock directly above the class.
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_hndvideo\local\source::class)]
 /**
  * Unit tests for mod_hndvideo\local\source.
  *
@@ -23,8 +25,8 @@ namespace mod_hndvideo\local;
  * @category   test
  * @copyright  2026 Rohin Grover
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \mod_hndvideo\local\source
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_hndvideo\local\source::class)]
 final class source_test extends \basic_testcase {
     /**
      * Accepted YouTube link formats (hosts, schemes, paths, and extra parameters) and refusals.

@@ -18,6 +18,8 @@ namespace mod_hndvideo\output;
 
 use mod_hndvideo\local\learner_report;
 
+// The attribute comes first: Moodle 4.5 reads @covers from the docblock directly above the class.
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_hndvideo\output\report_table::class)]
 /**
  * Unit tests for mod_hndvideo\output\report_table column formatting.
  *
@@ -25,8 +27,8 @@ use mod_hndvideo\local\learner_report;
  * @category   test
  * @copyright  2026 Rohin Grover
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \mod_hndvideo\output\report_table
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_hndvideo\output\report_table::class)]
 final class report_table_test extends \advanced_testcase {
     /**
      * Build a report_table instance configured for HTML or CSV download formatting.

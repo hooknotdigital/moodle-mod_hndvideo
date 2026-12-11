@@ -24,14 +24,7 @@ defined('MOODLE_INTERNAL') || die();
 global $CFG;
 require_once($CFG->dirroot . '/mod/hndvideo/lib.php');
 
-/**
- * Tests for mod_hndvideo module callbacks in lib.php.
- *
- * @package    mod_hndvideo
- * @category   test
- * @copyright  2026 Rohin Grover
- * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- */
+// The attribute comes first: Moodle 4.5 reads @covers from the docblock directly above the class.
 #[\PHPUnit\Framework\Attributes\CoversFunction('hndvideo_supports')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('hndvideo_add_instance')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('hndvideo_update_instance')]
@@ -44,6 +37,26 @@ require_once($CFG->dirroot . '/mod/hndvideo/lib.php');
 #[\PHPUnit\Framework\Attributes\CoversFunction('hndvideo_reset_course_page_cache')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('hndvideo_get_file_areas')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('hndvideo_save_caption_files')]
+/**
+ * Tests for mod_hndvideo module callbacks in lib.php.
+ *
+ * @package    mod_hndvideo
+ * @category   test
+ * @copyright  2026 Rohin Grover
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     ::hndvideo_supports
+ * @covers     ::hndvideo_add_instance
+ * @covers     ::hndvideo_update_instance
+ * @covers     ::hndvideo_view
+ * @covers     ::hndvideo_delete_instance
+ * @covers     ::hndvideo_reset_userdata
+ * @covers     ::hndvideo_get_coursemodule_info
+ * @covers     ::hndvideo_cm_info_view
+ * @covers     ::hndvideo_course_page_progress_cache
+ * @covers     ::hndvideo_reset_course_page_cache
+ * @covers     ::hndvideo_get_file_areas
+ * @covers     ::hndvideo_save_caption_files
+ */
 final class lib_test extends \advanced_testcase {
     /**
      * hndvideo_supports returns expected values for Moodle features.

@@ -33,6 +33,13 @@ Mention YouTube and Vimeo in your site's own privacy policy if your teachers use
 training where you need full control over the video and its availability, upload the file or
 link to a file on your own server instead. Blocking skips can be turned off per activity.
 
+## Personal data
+
+For each learner and activity, the plugin stores the parts watched, the percentage, the time spent
+watching, the last position, how often each hundredth of the video was played, and when the record
+was made and last changed. It stays in your Moodle database. It is included in Moodle's data export
+and deletion requests, and in course backups that include user data.
+
 ## Features
 
 * Uploaded `.mp4` and `.webm` video playback, YouTube, Vimeo, and direct MP4/WebM links.

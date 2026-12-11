@@ -16,6 +16,8 @@
 
 namespace mod_hndvideo\local;
 
+// The attribute comes first: Moodle 4.5 reads @covers from the docblock directly above the class.
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_hndvideo\local\captions::class)]
 /**
  * Unit tests for mod_hndvideo\local\captions.
  *
@@ -23,8 +25,8 @@ namespace mod_hndvideo\local;
  * @category   test
  * @copyright  2026 Rohin Grover
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \mod_hndvideo\local\captions
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_hndvideo\local\captions::class)]
 final class captions_test extends \advanced_testcase {
     /**
      * parse() handles WebVTT headers, BOM, CRLF, comments, styles, settings, tags, entities, and invalid cues.

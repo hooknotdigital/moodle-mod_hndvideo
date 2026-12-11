@@ -16,6 +16,8 @@
 
 namespace mod_hndvideo\local;
 
+// The attribute comes first: Moodle 4.5 reads @covers from the docblock directly above the class.
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_hndvideo\local\duration_reader::class)]
 /**
  * Unit tests for mod_hndvideo\local\duration_reader.
  *
@@ -23,8 +25,8 @@ namespace mod_hndvideo\local;
  * @category   test
  * @copyright  2026 Rohin Grover
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \mod_hndvideo\local\duration_reader
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_hndvideo\local\duration_reader::class)]
 final class duration_reader_test extends \advanced_testcase {
     /**
      * Fixture MP4, MP4 with moov at end, WebM, and corrupt files are read accurately.

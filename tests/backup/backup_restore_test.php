@@ -25,6 +25,9 @@ global $CFG;
 require_once($CFG->dirroot . '/backup/util/includes/backup_includes.php');
 require_once($CFG->dirroot . '/backup/util/includes/restore_includes.php');
 
+// The attribute comes first: Moodle 4.5 reads @covers from the docblock directly above the class.
+#[\PHPUnit\Framework\Attributes\CoversClass(\backup_hndvideo_activity_task::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\restore_hndvideo_activity_task::class)]
 /**
  * Backup and restore tests for mod_hndvideo.
  *
@@ -32,9 +35,9 @@ require_once($CFG->dirroot . '/backup/util/includes/restore_includes.php');
  * @category   test
  * @copyright  2026 Rohin Grover
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \backup_hndvideo_activity_task
+ * @covers     \restore_hndvideo_activity_task
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\backup_hndvideo_activity_task::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\restore_hndvideo_activity_task::class)]
 final class backup_restore_test extends \advanced_testcase {
     /**
      * Activity settings, video file, and learner progress survive backup and restore.

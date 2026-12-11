@@ -19,6 +19,8 @@ namespace mod_hndvideo\local;
 use mod_hndvideo\external\report_watched;
 use mod_hndvideo\external\start_watching;
 
+// The attribute comes first: Moodle 4.5 reads @covers from the docblock directly above the class.
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_hndvideo\local\heatmap::class)]
 /**
  * Unit tests for mod_hndvideo\local\heatmap.
  *
@@ -26,8 +28,8 @@ use mod_hndvideo\external\start_watching;
  * @category   test
  * @copyright  2026 Rohin Grover
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \mod_hndvideo\local\heatmap
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_hndvideo\local\heatmap::class)]
 final class heatmap_test extends \advanced_testcase {
     /**
      * Record a watched segment for a user through start_watching and report_watched.

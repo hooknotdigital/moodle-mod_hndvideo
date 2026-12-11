@@ -19,6 +19,10 @@ namespace mod_hndvideo\local;
 use mod_hndvideo\external\report_watched;
 use mod_hndvideo\external\start_watching;
 
+// The attribute comes first: Moodle 4.5 reads @covers from the docblock directly above the class.
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_hndvideo\local\progress_manager::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_hndvideo\event\progress_reset::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_hndvideo\event\report_viewed::class)]
 /**
  * Unit tests for resetting learner progress, completion updates, events, and capabilities.
  *
@@ -26,10 +30,10 @@ use mod_hndvideo\external\start_watching;
  * @category   test
  * @copyright  2026 Rohin Grover
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \mod_hndvideo\local\progress_manager
+ * @covers     \mod_hndvideo\event\progress_reset
+ * @covers     \mod_hndvideo\event\report_viewed
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_hndvideo\local\progress_manager::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_hndvideo\event\progress_reset::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_hndvideo\event\report_viewed::class)]
 final class progress_reset_test extends \advanced_testcase {
     /**
      * progress_manager::reset_user deletes only the targeted user's progress in the targeted activity.

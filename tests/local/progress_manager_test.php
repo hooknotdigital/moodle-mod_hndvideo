@@ -19,6 +19,10 @@ namespace mod_hndvideo\local;
 use mod_hndvideo\external\report_watched;
 use mod_hndvideo\external\start_watching;
 
+// The attribute comes first: Moodle 4.5 reads @covers from the docblock directly above the class.
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_hndvideo\local\progress_manager::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_hndvideo\external\report_watched::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_hndvideo\external\start_watching::class)]
 /**
  * Unit tests for progress_manager and external web service classes.
  *
@@ -26,10 +30,10 @@ use mod_hndvideo\external\start_watching;
  * @category   test
  * @copyright  2026 Rohin Grover
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \mod_hndvideo\local\progress_manager
+ * @covers     \mod_hndvideo\external\report_watched
+ * @covers     \mod_hndvideo\external\start_watching
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_hndvideo\local\progress_manager::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_hndvideo\external\report_watched::class)]
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_hndvideo\external\start_watching::class)]
 final class progress_manager_test extends \advanced_testcase {
     /**
      * start_watching creates the progress row and updates timelastreport cleanly.

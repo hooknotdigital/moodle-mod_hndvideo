@@ -19,6 +19,8 @@ namespace mod_hndvideo\local;
 use mod_hndvideo\external\report_watched;
 use mod_hndvideo\external\start_watching;
 
+// The attribute comes first: Moodle 4.5 reads @covers from the docblock directly above the class.
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_hndvideo\local\learner_report::class)]
 /**
  * Unit tests for mod_hndvideo\local\learner_report.
  *
@@ -26,8 +28,8 @@ use mod_hndvideo\external\start_watching;
  * @category   test
  * @copyright  2026 Rohin Grover
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \mod_hndvideo\local\learner_report
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_hndvideo\local\learner_report::class)]
 final class learner_report_test extends \advanced_testcase {
     /**
      * Record a watched range from 0ms to endms using a frozen clock.

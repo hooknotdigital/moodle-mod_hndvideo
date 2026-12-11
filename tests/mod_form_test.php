@@ -22,6 +22,8 @@ global $CFG;
 require_once($CFG->dirroot . '/course/modlib.php');
 require_once($CFG->dirroot . '/mod/hndvideo/mod_form.php');
 
+// The attribute comes first: Moodle 4.5 reads @covers from the docblock directly above the class.
+#[\PHPUnit\Framework\Attributes\CoversClass(\mod_hndvideo_mod_form::class)]
 /**
  * Unit tests for mod_hndvideo_mod_form validation.
  *
@@ -29,8 +31,8 @@ require_once($CFG->dirroot . '/mod/hndvideo/mod_form.php');
  * @category   test
  * @copyright  2026 Rohin Grover
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \mod_hndvideo_mod_form
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\mod_hndvideo_mod_form::class)]
 final class mod_form_test extends \advanced_testcase {
     /**
      * Minutes completion rule validates 1..600 range and unreadable video length.
@@ -380,7 +382,10 @@ final class mod_form_test extends \advanced_testcase {
         $introdraftid = file_get_unused_draft_itemid();
         [$unusedmodule, $unusedcontext, $cw, $cm, $data] = prepare_new_moduleinfo_data($course, 'hndvideo', 0);
 
+        // The browser sends the form's hidden fields too, and PostgreSQL refuses an empty instance.
         $submitdata = array_merge([
+            'instance' => '',
+            'coursemodule' => '',
             'sourcetype' => 'upload',
             'name' => 'Validation Test Video',
             'introeditor' => [
