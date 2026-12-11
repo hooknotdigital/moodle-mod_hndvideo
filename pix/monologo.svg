@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" preserveAspectRatio="xMidYMid meet">
+  <rect x="2" y="4" width="20" height="14" rx="2" ry="2"/>
+  <polygon points="10,8 16,11 10,14" fill="currentColor" stroke="none"/>
+  <line x1="2" y1="21" x2="22" y2="21"/>
+  <line x1="2" y1="21" x2="12" y2="21" stroke-width="2.5"/>
+</svg>

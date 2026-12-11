@@ -1,0 +1,206 @@
+.mod-hndvideo-player-container {
+    max-width: 960px;
+    margin-inline: auto;
+}
+
+.mod-hndvideo-video-wrapper {
+    position: relative;
+    width: 100%;
+    background-color: var(--bs-dark, var(--dark, #212529));
+    border-radius: 0.375rem;
+    overflow: hidden;
+}
+
+.mod-hndvideo-video {
+    display: block;
+    width: 100%;
+    /* Leaves room for the page heading above and the progress bar and footer below. */
+    max-height: calc(100vh - 34rem);
+    height: auto;
+}
+
+.mod-hndvideo-embed {
+    aspect-ratio: 16 / 9;
+    width: 100%;
+    max-width: calc((100vh - 34rem) * 16 / 9);
+    margin-inline: auto;
+}
+
+.mod-hndvideo-embed iframe {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+@media (max-height: 50rem) {
+    .mod-hndvideo-video {
+        max-height: 16rem;
+    }
+
+    .mod-hndvideo-embed {
+        max-width: calc(16rem * 16 / 9);
+    }
+}
+
+.mod-hndvideo-track-bar {
+    position: relative;
+    height: 0.75rem;
+    overflow: hidden;
+}
+
+.mod-hndvideo-track-segment {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 1;
+}
+
+.mod-hndvideo-chapter-marker {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background-color: var(--bs-body-color, currentColor);
+    z-index: 2;
+}
+
+.mod-hndvideo-chapter-list .mod-hndvideo-chapter-btn,
+.mod-hndvideo-transcript-list .mod-hndvideo-transcript-btn {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.5rem;
+    width: 100%;
+    padding-inline-start: 0.5rem;
+    text-align: start;
+    text-decoration: none;
+    border: 0;
+    border-inline-start: 3px solid transparent;
+    border-radius: 0;
+}
+
+.mod-hndvideo-transcript-list .mod-hndvideo-transcript-btn {
+    flex-wrap: nowrap;
+    align-items: baseline;
+}
+
+.mod-hndvideo-chapter-list .mod-hndvideo-chapter-btn.mod-hndvideo-chapter-current,
+.mod-hndvideo-transcript-list .mod-hndvideo-transcript-btn.mod-hndvideo-transcript-current {
+    font-weight: 700;
+    border-inline-start-color: currentColor;
+    background-color: var(--bs-secondary-bg, transparent);
+}
+
+.mod-hndvideo-chapter-time,
+.mod-hndvideo-transcript-time {
+    font-variant-numeric: tabular-nums;
+}
+
+.mod-hndvideo-transcript-time {
+    flex-shrink: 0;
+}
+
+.mod-hndvideo-transcript-summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.mod-hndvideo-transcript-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.mod-hndvideo-transcript-search {
+    flex: 1 1 12rem;
+}
+
+.mod-hndvideo-transcript-status:empty {
+    display: none;
+}
+
+.mod-hndvideo-transcript-list-wrap {
+    max-height: 20rem;
+    overflow-y: auto;
+}
+
+.mod-hndvideo-progress-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.mod-hndvideo-gap-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.mod-hndvideo-resume-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.mod-hndvideo-live-messages {
+    min-height: 1.5rem;
+}
+
+.mod-hndvideo-view-summary {
+    max-width: 960px;
+    margin-inline: auto;
+}
+
+.hndvideo-report-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem;
+}
+
+.hndvideo-report-filter-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.hndvideo-report-filter-label {
+    margin-bottom: 0;
+    font-weight: 600;
+}
+
+.hndvideo-report-watched {
+    min-width: 6rem;
+}
+
+.hndvideo-report-progress {
+    height: 0.4rem;
+    margin-top: 0.25rem;
+}
+
+.hndvideo-heatmap-chart .chart-area .chart-image {
+    width: 100%;
+    height: 20rem;
+}
+
+.hndvideo-heatmap-chart .chart-table-data {
+    overflow-x: auto;
+}
+
+@media (max-width: 575.98px) {
+    .hndvideo-report-filter-field {
+        width: 100%;
+    }
+
+    .hndvideo-heatmap-chart .chart-area .chart-image {
+        height: 16rem;
+    }
+}

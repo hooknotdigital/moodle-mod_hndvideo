@@ -1,0 +1,131 @@
+# Changelog
+
+## 0.8.0 (2026-12-11)
+
+First public version. Maturity is beta.
+
+* Added a line under each Video Progress activity on the course page showing the video length
+  (when known) and the user's watched percentage (when above 0%), loaded in one query per course.
+* The resume banner now formats timestamps without leading zero-padding on single-digit minutes,
+  matching every other time shown in the plugin.
+* Learners who have watched for less than a minute now see "less than 1 min" instead of "0 min",
+  as teachers do in the report.
+
+## 0.7.0 (2026-12-10)
+
+Seventh test build.
+
+* Teachers can now upload WebVTT caption files in the activity settings under **Chapters and
+  captions** (each must hold between 1 and 5000 captions), with an option to turn captions on when
+  the video starts.
+* Uploaded videos and direct video links show the uploaded caption tracks inside the player,
+  selecting the learner's language (or the first file) by default when enabled.
+* Every video source with captions now displays a collapsible interactive **Transcript** below
+  the player and chapters, with a language selector when multiple files are present, live
+  case-insensitive search, clickable cue timestamps (respecting the no-skip rule), active cue
+  highlighting and list auto-scroll, and a plain-text transcript download (`transcript.php`).
+* Caption files and the new setting are included in backup and restore.
+
+## 0.6.0 (2026-12-10)
+
+Sixth test build.
+
+* Teachers can now enter chapters for a video in the activity settings, one per line as a start
+  time and a title (validated for format, order, title length, count limit and video length).
+* Everyone viewing a video with chapters and a known length sees a clickable chapter list below
+  the player and thin chapter markers on the progress bar. Selecting a chapter jumps to that
+  point (respecting the no-skip rule for tracked learners), and the current chapter stays
+  highlighted during playback.
+* Tracked learners see a check icon on each chapter they have watched in full (within a
+  1-second allowance), updated live after each progress report.
+* Added a "By chapter" table to the teacher report showing how many started learners in the
+  selected group have watched each chapter in full.
+* Added the `chapters` field to the `hndvideo` table, its database upgrade step, and backup and
+  restore support.
+
+## 0.5.0 (2026-12-10)
+
+Fifth test build.
+
+* Added a "Where learners watch" section to the teacher report showing a line chart of how many
+  started learners in the selected group watched each hundredth of the video and how many watched
+  each part more than once.
+* Added plain-English drop-off and rewatch hotspot sentences under the chart once at least 3
+  learners in the group have started watching: where most learners who have not finished stopped,
+  and up to 3 stretches watched more than once by many learners.
+* Stored 100-part play counts on each learner's progress record (updated only for accepted
+  segments), included them in Moodle privacy exports and user-data backups, and added the
+  database upgrade step for existing sites.
+
+## 0.4.0 (2026-12-10)
+
+Fourth test build.
+
+* Teachers now see a summary line above the player showing how many learners in the active group
+  have finished and a link to open the Video Progress report, plus a Report link in the activity
+  navigation.
+* Added a learner progress report with group selection, a filter for status (all, not finished,
+  not started, in progress, finished), a name search box, a group summary sentence with average
+  watched share, and a sortable, paged table of learners showing watched percentage, time
+  watched, stopped position, last active time and status.
+* Added downloads using Moodle's data formats (such as CSV and spreadsheet downloads) containing
+  plain values for every matching learner across all pages.
+* Teachers with messaging permission can send a Moodle message directly from the report to all
+  currently filtered learners, or specifically to those who have not finished.
+* Teachers with reset permission can reset a single learner's progress after confirming, which
+  deletes that learner's progress for the activity, recalculates their completion state and logs
+  a reset event.
+* The activity now has the standard group mode setting, so the report can show one group at a
+  time; in separate groups, teachers see only the learners in their own groups.
+* Another activity can be restricted until this one is complete, with Moodle's own "Activity
+  completion" restriction (now covered by a test).
+
+## 0.3.0 (2026-12-10)
+
+Third test build.
+
+* Teachers can now choose between uploading an MP4 or WebM file, pasting a YouTube link, pasting
+  a Vimeo link (including unlisted links), or pasting a direct https link to an MP4 or WebM file.
+* YouTube videos embed from youtube-nocookie.com and Vimeo videos embed with Do Not Track turned on.
+* For YouTube, Vimeo and direct links, the settings form reads the video length in the teacher's
+  browser, or the teacher can type it in. If the length was left empty, the player saves it when
+  a teacher opens the activity.
+* Watching progress, anti-skip protection, speed limits, pause when hidden, resume, and both
+  completion rules work across all four sources. On YouTube, a jump made while the video is
+  paused is caught as soon as it plays again.
+* A teacher's player also corrects a stored length that is more than one second wrong.
+* The watching session now starts when the page is ready, not at the first play, so on a slow
+  server the first part watched is no longer refused as too fast. Opening the page as a learner
+  now creates a progress record at 0%.
+* Under a YouTube or Vimeo player, a line links to that service's terms and privacy policy, and
+  both services are declared in Moodle's privacy registry.
+* Restoring a backup checks its video link again and falls back to an empty upload if the link
+  is not valid.
+* The plugin now includes the GPL licence text.
+
+## 0.2.0 (2026-12-10)
+
+Second test build.
+
+* New completion rule: spend at least a set number of minutes watching. Only time the video really played at an
+  allowed speed counts, and watching a part again counts too. Paused time, hidden time and time played too fast
+  do not. It can be used alone or with the percentage rule; learners see their time and the time needed.
+* The video pauses when the learner switches to another tab or minimises the window, and says so when they come
+  back (can be turned off). Picture-in-picture keeps playing and counting.
+* What played just before the learner closed the page is now saved, and a report that is sent twice is
+  counted once.
+* The progress bar now sits right under the video, so it can be seen without scrolling.
+* The notice about a video whose length could not be read now shows to everyone who can edit activities.
+
+## 0.1.0 (2026-12-09)
+
+First test build.
+
+* Upload an MP4 or WebM video and set the share of it learners must watch to complete the activity.
+* Only parts the learner really watched count. Parts played faster than the allowed speed, parts skipped over
+  and parts recorded faster than they could have been watched do not count, and the learner is told why.
+* Learners can skip back freely, but only skip ahead to parts they have already watched (can be turned off).
+* Learners see a bar of what they have watched, the share needed, and a button to jump to the next part they
+  have not watched. They pick up where they stopped when they come back.
+* The length of the video is read on the server when it is uploaded, so nothing depends on the browser.
+* Works with backup and restore, course reset and the privacy tools. Tested on Moodle 4.5 and 5.3.

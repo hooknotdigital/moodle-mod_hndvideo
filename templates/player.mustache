@@ -1,0 +1,273 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_hndvideo/player
+
+    Video Progress activity player and progress display.
+
+    Context variables required for this template:
+    * cmid - Course module ID
+    * hasvideo - Whether a video file or source exists
+    * isembed - Whether the source uses an embedded player
+    * isyoutube - Whether the video plays from YouTube
+    * isvimeo - Whether the video plays from Vimeo
+    * videourl - Pluginfile or direct URL for the video
+    * mimetype - Video MIME type
+    * showunreadablenotice - Whether to display teacher warning about unreadable upload duration
+    * showunknownnotice - Whether to display teacher warning about unknown external video duration
+    * isguest - Whether current user is a guest or not logged in
+    * showprogress - Whether progress bar and stats are shown
+    * percent - Watched percentage (0..100)
+    * watchedtext - Formatted "Watched X%" string
+    * hascompletionrule - Whether percentage completion rule is active
+    * neededtext - Formatted "Needed to complete: X%" string
+    * hasminutesrule - Whether active minutes completion rule is active
+    * activeminutestext - Formatted "Time spent watching: X min" string
+    * neededminutestext - Formatted "Needed to complete: X min" string
+    * segments - List of watched segment bar styles (leftpct, widthpct)
+    * chaptermarkers - List of chapter marker positions on the track bar (leftpct, plaintitle)
+    * haschapters - Whether the activity has chapters and a known duration
+    * showchapterchecks - Whether to show watched check icons on chapters
+    * checkedicon - Rendered check icon HTML
+    * chapters - List of chapter entries (startms, endms, starttime, title, watched, iscurrent)
+    * captiontracks - List of WebVTT track entries for HTML5 video (url, label, srclang, isdefault)
+    * hastranscript - Whether at least one caption file with cues exists
+    * hastranscriptselect - Whether multiple caption files exist and a selector is shown
+    * transcriptselect - Rendered HTML for the transcript language single_select
+    * transcriptcues - List of transcript cue entries (startms, endms, starttime, text)
+    * transcriptdownloadurl - URL to download the selected transcript as plain text
+    * transcriptopen - Whether the transcript starts open (after a transcript language was chosen)
+    * progressaria - Screen-reader description of progress and remaining parts
+    * hasgaps - Whether unwatched gaps remain
+    * shouldresume - Whether resume banner should be displayed
+    * resumetext - Resume notice string
+    * configjson - JSON configuration for amd/src/player
+
+    Example context (json):
+    {
+        "cmid": 10,
+        "hasvideo": true,
+        "isembed": false,
+        "isyoutube": false,
+        "isvimeo": false,
+        "videourl": "https://example.com/pluginfile.php/1/mod_hndvideo/video/0/sample.mp4",
+        "mimetype": "video/mp4",
+        "showunreadablenotice": false,
+        "showunknownnotice": false,
+        "isguest": false,
+        "showprogress": true,
+        "percent": 45,
+        "watchedtext": "Watched 45%",
+        "hascompletionrule": true,
+        "neededtext": "Needed to complete: 80%",
+        "hasminutesrule": false,
+        "activeminutestext": "",
+        "neededminutestext": "",
+        "segments": [{"leftpct": 0, "widthpct": 45}],
+        "chaptermarkers": [{"leftpct": 50, "plaintitle": "Main part"}],
+        "haschapters": true,
+        "showchapterchecks": true,
+        "checkedicon": "<i class=\"icon fa fa-check\" aria-hidden=\"true\"></i>",
+        "chapters": [{"startms": 0, "endms": 6000, "starttime": "0:00", "title": "Welcome", "watched": true, "iscurrent": true}],
+        "captiontracks": [],
+        "hastranscript": false,
+        "hastranscriptselect": false,
+        "transcriptselect": "",
+        "transcriptcues": [],
+        "transcriptdownloadurl": "",
+        "transcriptopen": false,
+        "progressaria": "Watched 45%. 1 part not watched yet.",
+        "hasgaps": true,
+        "shouldresume": false,
+        "resumetext": "",
+        "configjson": "{}"
+    }
+}}
+<div id="mod-hndvideo-player-{{cmid}}" class="mod-hndvideo-player-container" data-config="{{configjson}}">
+    {{#showunreadablenotice}}
+        <div class="alert alert-warning" role="alert" data-region="duration-notice">
+            {{#str}}unreadable_duration_notice, mod_hndvideo{{/str}}
+        </div>
+    {{/showunreadablenotice}}
+    {{#showunknownnotice}}
+        <div class="alert alert-warning" role="alert" data-region="duration-notice">
+            {{#str}}unknown_duration_notice, mod_hndvideo{{/str}}
+        </div>
+    {{/showunknownnotice}}
+
+    {{^hasvideo}}
+        <div class="alert alert-info" role="alert">
+            {{#str}}no_video_file, mod_hndvideo{{/str}}
+        </div>
+    {{/hasvideo}}
+
+    {{#hasvideo}}
+        <div class="mod-hndvideo-video-wrapper mb-3">
+            {{#isembed}}
+                <div class="mod-hndvideo-embed" data-region="embed"></div>
+            {{/isembed}}
+            {{^isembed}}
+                <video class="mod-hndvideo-video" controls preload="metadata" playsinline data-region="video">
+                    <source src="{{videourl}}"{{#mimetype}} type="{{mimetype}}"{{/mimetype}}>
+                    {{#captiontracks}}
+                        <track kind="captions" src="{{url}}" label="{{label}}"{{#srclang}} srclang="{{srclang}}"{{/srclang}}{{#isdefault}} default{{/isdefault}}>
+                    {{/captiontracks}}
+                </video>
+            {{/isembed}}
+        </div>
+
+        {{#isguest}}
+            <p class="text-muted mb-0" data-region="guest-notice">
+                {{#str}}guest_notice, mod_hndvideo{{/str}}
+            </p>
+        {{/isguest}}
+
+        {{#showprogress}}
+            <div class="mt-2" data-region="progress-panel">
+                <div class="progress mod-hndvideo-track-bar mb-2" role="img" aria-label="{{progressaria}}" data-region="track-bar">
+                    {{#segments}}
+                        <div class="progress-bar mod-hndvideo-track-segment" style="left: {{leftpct}}%; width: {{widthpct}}%;"></div>
+                    {{/segments}}
+                    {{#chaptermarkers}}
+                        <div class="mod-hndvideo-chapter-marker" style="left: {{leftpct}}%;" aria-hidden="true" title="{{plaintitle}}"></div>
+                    {{/chaptermarkers}}
+                </div>
+                <span class="accesshide" data-region="progress-sr">{{progressaria}}</span>
+                <div class="mod-hndvideo-progress-summary mb-2">
+                    <div class="mod-hndvideo-gap-row">
+                        <strong data-region="watched-text">{{watchedtext}}</strong>
+                        {{#hascompletionrule}}
+                            <span class="text-muted" data-region="needed-text">{{neededtext}}</span>
+                        {{/hascompletionrule}}
+                        {{#hasminutesrule}}
+                            <strong data-region="active-minutes-text">{{activeminutestext}}</strong>
+                            <span class="text-muted" data-region="needed-minutes-text">{{neededminutestext}}</span>
+                        {{/hasminutesrule}}
+                    </div>
+                    {{#hasgaps}}
+                        <button type="button" class="btn btn-secondary btn-sm" data-action="next-unwatched">
+                            {{#str}}next_unwatched, mod_hndvideo{{/str}}
+                        </button>
+                    {{/hasgaps}}
+                    {{^hasgaps}}
+                        <button type="button" class="btn btn-secondary btn-sm d-none" data-action="next-unwatched">
+                            {{#str}}next_unwatched, mod_hndvideo{{/str}}
+                        </button>
+                    {{/hasgaps}}
+                </div>
+            </div>
+        {{/showprogress}}
+
+        {{#shouldresume}}
+            <div class="alert alert-info mod-hndvideo-resume-banner mt-2 mb-2" data-region="resume-banner">
+                <span>{{resumetext}}</span>
+                <button type="button" class="btn btn-secondary btn-sm" data-action="restart">
+                    {{#str}}start_from_beginning, mod_hndvideo{{/str}}
+                </button>
+            </div>
+        {{/shouldresume}}
+
+        <div class="mod-hndvideo-live-messages" aria-live="polite" data-region="messages"></div>
+
+        {{#haschapters}}
+            <div class="mt-3" data-region="chapters">
+                <h3 class="h6">{{#str}}chapters, mod_hndvideo{{/str}}</h3>
+                <ul class="list-unstyled mod-hndvideo-chapter-list mb-0" data-region="chapter-list">
+                    {{#chapters}}
+                        <li class="mod-hndvideo-chapter-item">
+                            <button type="button"
+                                    class="btn btn-link mod-hndvideo-chapter-btn{{#iscurrent}} mod-hndvideo-chapter-current{{/iscurrent}}"
+                                    data-action="jump-chapter"
+                                    data-startms="{{startms}}"{{#iscurrent}} aria-current="true"{{/iscurrent}}>
+                                <span class="mod-hndvideo-chapter-time">{{starttime}}</span>
+                                <span class="mod-hndvideo-chapter-title">{{{title}}}</span>
+                                {{#showchapterchecks}}
+                                    <span class="mod-hndvideo-chapter-watched{{^watched}} d-none{{/watched}}" data-region="chapter-watched">
+                                        {{{checkedicon}}}
+                                        <span class="accesshide">{{#str}}chapter_watched, mod_hndvideo{{/str}}</span>
+                                    </span>
+                                {{/showchapterchecks}}
+                            </button>
+                        </li>
+                    {{/chapters}}
+                </ul>
+            </div>
+        {{/haschapters}}
+
+        {{#hastranscript}}
+            <details class="mod-hndvideo-transcript mt-3" data-region="transcript"{{#transcriptopen}} open{{/transcriptopen}}>
+                <summary class="mod-hndvideo-transcript-summary">{{#str}}transcript, mod_hndvideo{{/str}}</summary>
+                <div class="mod-hndvideo-transcript-body mt-2">
+                    <div class="mod-hndvideo-transcript-controls mb-2">
+                        {{#hastranscriptselect}}
+                            <div class="mod-hndvideo-transcript-select">
+                                {{{transcriptselect}}}
+                            </div>
+                        {{/hastranscriptselect}}
+                        <div class="mod-hndvideo-transcript-search">
+                            <label for="mod-hndvideo-transcript-search-{{cmid}}" class="accesshide">{{#str}}transcript_search, mod_hndvideo{{/str}}</label>
+                            <input type="search"
+                                   id="mod-hndvideo-transcript-search-{{cmid}}"
+                                   class="form-control form-control-sm"
+                                   placeholder="{{#str}}transcript_search, mod_hndvideo{{/str}}"
+                                   data-region="transcript-search">
+                        </div>
+                    </div>
+                    <div class="small text-muted mod-hndvideo-transcript-status mb-2" aria-live="polite" data-region="transcript-status"></div>
+                    <div class="mod-hndvideo-transcript-list-wrap border rounded" data-region="transcript-list">
+                        <ul class="list-unstyled mod-hndvideo-transcript-list mb-0">
+                            {{#transcriptcues}}
+                                <li class="mod-hndvideo-transcript-item" data-region="transcript-item">
+                                    <button type="button"
+                                            class="btn btn-link mod-hndvideo-transcript-btn"
+                                            data-action="jump-cue"
+                                            data-startms="{{startms}}"
+                                            data-endms="{{endms}}">
+                                        <span class="mod-hndvideo-transcript-time">{{starttime}}</span>
+                                        <span class="mod-hndvideo-transcript-text">{{text}}</span>
+                                    </button>
+                                </li>
+                            {{/transcriptcues}}
+                        </ul>
+                    </div>
+                    <p class="mt-2 mb-0">
+                        <a href="{{transcriptdownloadurl}}" class="small">{{#str}}transcript_download, mod_hndvideo{{/str}}</a>
+                    </p>
+                </div>
+            </details>
+        {{/hastranscript}}
+
+        {{#isyoutube}}
+            <p class="small text-muted mt-2 mb-0">
+                {{#str}}played_by_youtube, mod_hndvideo{{/str}}
+                <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">{{#str}}policy_youtube_terms, mod_hndvideo{{/str}}</a>,
+                <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">{{#str}}policy_google_privacy, mod_hndvideo{{/str}}</a>
+            </p>
+        {{/isyoutube}}
+        {{#isvimeo}}
+            <p class="small text-muted mt-2 mb-0">
+                {{#str}}played_by_vimeo, mod_hndvideo{{/str}}
+                <a href="https://vimeo.com/privacy" target="_blank" rel="noopener">{{#str}}policy_vimeo_privacy, mod_hndvideo{{/str}}</a>
+            </p>
+        {{/isvimeo}}
+    {{/hasvideo}}
+</div>
+{{#js}}
+require(['mod_hndvideo/player'], function(Player) {
+    Player.init('mod-hndvideo-player-{{cmid}}');
+});
+{{/js}}
