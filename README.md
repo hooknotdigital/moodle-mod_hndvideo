@@ -11,6 +11,10 @@ time spent watching.
   byte-range seeking support. The video length is read on the server in pure PHP (`moov`/`mvhd`
   for MP4 and EBML `Segment`/`Info` for WebM) without external tools.
 * **YouTube**: embeds videos from `youtube-nocookie.com` using the YouTube IFrame Player API.
+  Public and unlisted videos both work, as long as the owner allows embedding (in YouTube
+  Studio: the video's Details, Show more, Allow embedding). If a video cannot play on other
+  websites, the settings form says so when the link is entered, and the activity page says so
+  above the player.
 * **Vimeo**: embeds videos from `player.vimeo.com` with Do Not Track (`dnt=1`) enabled,
   including unlisted videos with a hash.
 * **Link to an MP4 or WebM file**: plays a direct `https://` link to an `.mp4` or `.webm` file

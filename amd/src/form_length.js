@@ -254,7 +254,13 @@ const probeYouTubeDuration = async(videoId) => {
                         }
                         finish(false, new Error('Zero or infinite duration'));
                     },
-                    onError: () => finish(false, new Error('YouTube probe failed')),
+                    onError: (ev) => {
+                        const err = new Error('YouTube probe failed');
+                        // 100: not found or private; 101 and 150: the owner does not allow playing
+                        // on other websites (YouTube also gives 150 for some deleted videos).
+                        err.unavailable = [100, 101, 150].includes(ev?.data);
+                        finish(false, err);
+                    },
                 },
             });
         });
@@ -416,6 +422,13 @@ export const init = () => {
     statusArea.dataset.region = 'length-status';
     lengthInput.parentNode.insertBefore(statusArea, lengthInput.nextSibling);
 
+    // A video that cannot play on other websites is a problem the teacher must fix, so that
+    // message is shown in the warning colour instead of the muted helper colour.
+    const setWarning = (on) => {
+        statusArea.classList.toggle('text-muted', !on);
+        statusArea.classList.toggle('text-danger', on);
+    };
+
     let filledByScript = false;
     let debounceTimer = null;
     let activeRequestId = 0;
@@ -447,9 +460,10 @@ export const init = () => {
                 throw new Error('Duration out of range');
             }
             filledByScript = true;
+            setWarning(false);
             lengthInput.value = formatInputLength(durationSec);
             statusArea.textContent = await getString('length_found', 'mod_hndvideo', formatDisplayLength(durationSec));
-        } catch {
+        } catch (err) {
             if (requestId !== activeRequestId || !canAutoFill()) {
                 return;
             }
@@ -457,7 +471,9 @@ export const init = () => {
                 lengthInput.value = '';
                 filledByScript = false;
             }
-            statusArea.textContent = await getString('length_not_found', 'mod_hndvideo');
+            const unavailable = Boolean(err && err.unavailable);
+            setWarning(unavailable);
+            statusArea.textContent = await getString(unavailable ? 'length_unavailable' : 'length_not_found', 'mod_hndvideo');
         }
     };
 

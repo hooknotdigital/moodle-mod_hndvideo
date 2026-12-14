@@ -1143,12 +1143,44 @@ export const init = async(containerId) => {
         }
     }
 
+    // Shown above the player, where people look when YouTube shows its own grey "Video
+    // unavailable" box; the progress bar is hidden because nothing can be watched.
+    const showUnavailable = async() => {
+        if (root.querySelector('[data-region="unavailable"]')) {
+            return;
+        }
+        const key = config.canmanage ? 'video_unavailable_manage' : 'video_unavailable';
+        const alert = document.createElement('div');
+        alert.className = 'alert alert-warning mb-3';
+        alert.setAttribute('role', 'alert');
+        alert.dataset.region = 'unavailable';
+        alert.textContent = await getString(key, 'mod_hndvideo');
+        const wrapper = root.querySelector('.mod-hndvideo-video-wrapper');
+        if (wrapper) {
+            wrapper.parentNode.insertBefore(alert, wrapper);
+        } else {
+            root.prepend(alert);
+        }
+        const panel = root.querySelector('[data-region="progress-panel"]');
+        if (panel) {
+            panel.hidden = true;
+        }
+    };
+    const isUnavailable = () => typeof media.isUnavailable === 'function' && media.isUnavailable();
+    media.on('unavailable', showUnavailable);
+
     try {
         await media.ready;
     } catch {
+        if (isUnavailable()) {
+            return;
+        }
         const msg = await getString('video_load_error', 'mod_hndvideo');
         renderMessages(dom.messages, [msg]);
         return;
+    }
+    if (isUnavailable()) {
+        await showUnavailable();
     }
 
     const durationReporter = createDurationReporter(media, config, dom);

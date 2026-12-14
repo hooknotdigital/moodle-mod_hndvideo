@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.1 (2026-12-16)
+
+* The video is now as large as the window allows. Before, on most laptop screens it was held to
+  a short strip about 256 pixels high.
+* When a YouTube video cannot play on other websites (its owner has turned off embedding, or it
+  is private or deleted), the activity settings now say so as soon as you enter the link, and
+  the activity page says so above the player: teachers are told how to allow embedding in
+  YouTube Studio, learners are asked to tell their teacher.
+
 ## 0.9.0 (2026-12-16)
 
 * New: a watermark over every video, set once for the whole site under **Site administration >

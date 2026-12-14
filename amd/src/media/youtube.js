@@ -36,7 +36,15 @@ const ALLOWED_EVENTS = new Set([
     'seeking',
     'seeked',
     'timeupdate',
+    'unavailable',
 ]);
+
+/**
+ * YouTube player error codes for a video that cannot play on this site: 100 (not found or
+ * private), 101 and 150 (the owner does not allow playing on other websites). YouTube also
+ * reports 150 for some deleted videos, so the three are treated alike.
+ */
+const UNAVAILABLE_CODES = new Set([100, 101, 150]);
 
 /**
  * Safely read current playback time in milliseconds from a YT.Player instance.
@@ -93,6 +101,7 @@ export const create = (root, config) => {
         pendingSeekTargetMs: null,
         pendingSeekDeadline: 0,
         pollTimer: null,
+        unavailable: false,
     };
 
     const emit = (name) => {
@@ -284,7 +293,13 @@ export const create = (root, config) => {
                         state.cachedRate = Math.round((ev.data || 1) * 100);
                         emit('ratechange');
                     },
-                    onError: () => {
+                    onError: (ev) => {
+                        // YouTube calls onReady first, then onError, for a video that cannot play
+                        // here, so this is also reported after the player is ready.
+                        if (UNAVAILABLE_CODES.has(ev?.data) && !state.unavailable) {
+                            state.unavailable = true;
+                            emit('unavailable');
+                        }
                         finish(false, new Error('YouTube player error'));
                     },
                 },
@@ -328,6 +343,7 @@ export const create = (root, config) => {
             emit('seeked');
         },
         isPictureInPicture: () => false,
+        isUnavailable: () => state.unavailable,
         on: (name, handler) => {
             if (!ALLOWED_EVENTS.has(name)) {
                 return;
