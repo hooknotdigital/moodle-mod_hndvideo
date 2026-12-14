@@ -28,6 +28,7 @@ import {getString} from 'core/str';
 import {create as createHtml5Media} from 'mod_hndvideo/media/html5';
 import {create as createVimeoMedia} from 'mod_hndvideo/media/vimeo';
 import {create as createYouTubeMedia} from 'mod_hndvideo/media/youtube';
+import {init as initWatermark} from 'mod_hndvideo/watermark';
 
 const REPORT_INTERVAL_MS = 10000;
 const MAX_BATCH_SIZE = 20;
@@ -62,7 +63,7 @@ const createMedia = (root, config) => {
     if (sourcetype === 'vimeo') {
         return createVimeoMedia(root, config);
     }
-    return createHtml5Media(root);
+    return createHtml5Media(root, config);
 };
 
 /**
@@ -1135,6 +1136,12 @@ export const init = async(containerId) => {
     }
 
     const dom = queryDom(root);
+    if (config.watermark) {
+        const wrapper = root.querySelector('.mod-hndvideo-video-wrapper');
+        if (wrapper) {
+            initWatermark(wrapper, config.watermark, media);
+        }
+    }
 
     try {
         await media.ready;

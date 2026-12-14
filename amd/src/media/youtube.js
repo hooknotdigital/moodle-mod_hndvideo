@@ -257,14 +257,18 @@ export const create = (root, config) => {
                 finish(false, new Error('Timed out waiting for YouTube player'));
             }, READY_TIMEOUT_MS);
 
+            const playerVars = {
+                rel: 0,
+                playsinline: 1,
+                origin: window.location.origin,
+            };
+            if (config.watermark) {
+                playerVars.fs = 0;
+            }
             state.player = new YT.Player(target, {
                 host: 'https://www.youtube-nocookie.com',
                 videoId: config.videoid,
-                playerVars: {
-                    rel: 0,
-                    playsinline: 1,
-                    origin: window.location.origin,
-                },
+                playerVars,
                 events: {
                     onReady: () => {
                         refreshDuration();

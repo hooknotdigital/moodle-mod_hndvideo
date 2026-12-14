@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.0 (2026-12-16)
+
+* New: a watermark over every video, set once for the whole site under **Site administration >
+  Plugins > Activity modules > Video Progress**. It shows an uploaded logo (PNG, JPEG or WebP) or
+  text: the viewer's full name, their username, the site name, or your own text with
+  `{fullname}`, `{username}` and `{sitename}`. You choose its strength, size and position, or let
+  it move to a new place every 20 seconds. It is off until you turn it on.
+* When someone uses "Log in as", the watermark names the real person as well as the account.
+* New capability `mod/hndvideo:nowatermark` for roles that should watch without the watermark. No
+  role has it by default, so administrators see the watermark too.
+* While the watermark is on, the player's own full-screen button is replaced by a **Full screen**
+  button that keeps the watermark on top. On iPhone the video fills the page instead.
+
 ## 0.8.0 (2026-12-11)
 
 First public version. Maturity is beta.

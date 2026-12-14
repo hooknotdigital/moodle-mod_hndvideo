@@ -62,4 +62,10 @@ $capabilities = [
             'manager' => CAP_ALLOW,
         ],
     ],
+    'mod/hndvideo:nowatermark' => [
+        'riskbitmask' => 0,
+        'captype' => 'read',
+        'contextlevel' => CONTEXT_MODULE,
+        'archetypes' => [],
+    ],
 ];

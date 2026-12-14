@@ -37,6 +37,7 @@ require_once($CFG->dirroot . '/mod/hndvideo/lib.php');
 #[\PHPUnit\Framework\Attributes\CoversFunction('hndvideo_reset_course_page_cache')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('hndvideo_get_file_areas')]
 #[\PHPUnit\Framework\Attributes\CoversFunction('hndvideo_save_caption_files')]
+#[\PHPUnit\Framework\Attributes\CoversFunction('hndvideo_pluginfile')]
 /**
  * Tests for mod_hndvideo module callbacks in lib.php.
  *
@@ -56,6 +57,7 @@ require_once($CFG->dirroot . '/mod/hndvideo/lib.php');
  * @covers     ::hndvideo_reset_course_page_cache
  * @covers     ::hndvideo_get_file_areas
  * @covers     ::hndvideo_save_caption_files
+ * @covers     ::hndvideo_pluginfile
  */
 final class lib_test extends \advanced_testcase {
     /**
@@ -574,6 +576,79 @@ final class lib_test extends \advanced_testcase {
         $this->assertSame(
             [['startms' => 0, 'endms' => 4000, 'text' => 'Welcome & stay safe.']],
             \mod_hndvideo\local\captions::parse($vtt)
+        );
+    }
+
+    /**
+     * System-context hndvideo_pluginfile refuses non-watermark file areas and guests, and resolves uploads for users.
+     */
+    public function test_pluginfile_system_watermarkimage(): void {
+        $this->resetAfterTest();
+
+        $fs = get_file_storage();
+        $sysctx = \context_system::instance();
+        $now = time();
+        $stored = $fs->create_file_from_string([
+            'contextid' => $sysctx->id,
+            'component' => 'mod_hndvideo',
+            'filearea' => 'watermarkimage',
+            'itemid' => 0,
+            'filepath' => '/',
+            'filename' => 'brand.png',
+            'timemodified' => $now,
+        ], 'png-content');
+
+        $student = $this->getDataGenerator()->create_user();
+
+        // A different file area in the system context is refused.
+        $this->setUser($student);
+        $this->assertFalse(hndvideo_pluginfile(
+            null,
+            null,
+            $sysctx,
+            'video',
+            ['0', (string) $now, 'brand.png'],
+            false
+        ));
+
+        // The guest user is refused even when the file exists.
+        $this->setGuestUser();
+        $this->assertFalse(hndvideo_pluginfile(
+            null,
+            null,
+            $sysctx,
+            'watermarkimage',
+            ['0', (string) $now, 'brand.png'],
+            false
+        ));
+
+        // A logged-in user resolves the uploaded watermark image and is refused for a missing file or bad itemid.
+        $this->setUser($student);
+        $resolved = \mod_hndvideo\local\watermark::resolve_pluginfile(['0', (string) $now, 'brand.png']);
+        $this->assertNotNull($resolved);
+        $this->assertSame((int) $stored->get_id(), (int) $resolved->get_id());
+
+        $this->assertNull(\mod_hndvideo\local\watermark::resolve_pluginfile(['1', (string) $now, 'brand.png']));
+        $this->assertFalse(hndvideo_pluginfile(
+            null,
+            null,
+            $sysctx,
+            'watermarkimage',
+            ['0', (string) $now, 'missing.png'],
+            false
+        ));
+
+        // Visitors who are not logged in are sent to the login page by require_login().
+        $this->setUser(null);
+        $this->expectException(\moodle_exception::class);
+        $this->expectExceptionMessage('Unsupported redirect detected, script execution terminated');
+        hndvideo_pluginfile(
+            null,
+            null,
+            $sysctx,
+            'watermarkimage',
+            ['0', (string) $now, 'brand.png'],
+            false
         );
     }
 }

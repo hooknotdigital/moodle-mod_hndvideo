@@ -178,8 +178,12 @@ export const create = (root, config) => {
         const iframe = document.createElement('iframe');
         iframe.src = config.embedurl;
         iframe.title = config.title || '';
-        iframe.allow = 'autoplay; fullscreen; picture-in-picture';
-        iframe.allowFullscreen = true;
+        if (config.watermark) {
+            iframe.allow = 'autoplay; picture-in-picture';
+        } else {
+            iframe.allow = 'autoplay; fullscreen; picture-in-picture';
+            iframe.allowFullscreen = true;
+        }
         embed.textContent = '';
         embed.appendChild(iframe);
         const player = new Player(iframe);

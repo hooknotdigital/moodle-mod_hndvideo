@@ -150,6 +150,29 @@ and deletion requests, and in course backups that include user data.
   multiple files exist, follow the currently playing line automatically while scrolling is not
   paused by hover or focus, and download the selected transcript as a `.txt` file.
 
+## Watermark
+
+The watermark puts a mark over the video picture, so a screen recording shows whose account it came
+from. It discourages copying; it cannot stop it.
+
+* **Settings**: under **Site administration > Plugins > Activity modules > Video Progress**. They
+  apply to every Video Progress activity on the site.
+  * **Show a watermark over videos**: on or off. Off by default.
+  * **Watermark image**: an optional PNG, JPEG or WebP logo, shown instead of text. A transparent
+    background works best.
+  * **Watermark text, when no image is uploaded**: the viewer's full name, their username, the site
+    name, or custom text.
+  * **Custom text**: up to 100 characters, with `{fullname}`, `{username}` and `{sitename}` filled
+    in for each viewer, for example `{sitename} · {fullname}`.
+  * **Strength**, **Size** and **Position**: 10% to 100%; small, medium or large; a corner, the
+    centre, or moving to a new place every 20 seconds.
+* **Who sees it**: every logged-in viewer, administrators included. Guests never do. Roles given
+  `mod/hndvideo:nowatermark` (**Watch without the watermark**) do not; no role has it by default.
+  During "Log in as" the mark names the real person as well as the account.
+* **Full screen**: while the watermark is on, the player's own full-screen button is turned off and
+  a **Full screen** button appears with the video instead, so the watermark stays on top. On
+  iPhone, which only lets a video itself go full screen, the video fills the page.
+
 ## Requirements
 
 * Moodle 4.5 to 5.3 (`2024100700`)

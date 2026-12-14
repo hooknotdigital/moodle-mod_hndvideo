@@ -407,9 +407,9 @@ function hndvideo_reset_course_page_cache(): void {
 /**
  * Serve video files stored in mod_hndvideo file areas with HTTP range support.
  *
- * @param stdClass $course Course object.
- * @param stdClass $cm Course module object.
- * @param context $context Module context.
+ * @param stdClass|null $course Course object.
+ * @param stdClass|null $cm Course module object.
+ * @param context $context Module or system context.
  * @param string $filearea File area name.
  * @param array $args Remaining URL path arguments.
  * @param bool $forcedownload Whether to force download.
@@ -418,6 +418,21 @@ function hndvideo_reset_course_page_cache(): void {
  */
 function hndvideo_pluginfile($course, $cm, $context, $filearea, $args, $forcedownload, array $options = []) {
     global $DB;
+
+    if ($context->contextlevel == CONTEXT_SYSTEM) {
+        if ($filearea !== 'watermarkimage') {
+            return false;
+        }
+        require_login(null, false);
+        if (isguestuser()) {
+            return false;
+        }
+        $file = \mod_hndvideo\local\watermark::resolve_pluginfile($args);
+        if (!$file || $file->is_directory()) {
+            return false;
+        }
+        send_stored_file($file, DAYSECS, 0, false, $options);
+    }
 
     if ($context->contextlevel != CONTEXT_MODULE) {
         return false;

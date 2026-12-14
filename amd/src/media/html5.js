@@ -81,12 +81,27 @@ const waitForReady = (video) => {
  * Create an HTML5 media adapter around the container's video element.
  *
  * @param {HTMLElement} root Player root element.
+ * @param {Object} [config] Player configuration object.
  * @returns {Object|null} Media adapter or null when no video element exists.
  */
-export const create = (root) => {
+export const create = (root, config = {}) => {
     const video = root.querySelector('[data-region="video"]');
     if (!video) {
         return null;
+    }
+
+    if (config && config.watermark) {
+        if (video.controlsList && typeof video.controlsList.add === 'function') {
+            video.controlsList.add('nofullscreen');
+        } else {
+            const existing = video.getAttribute('controlslist') || '';
+            const tokens = existing.split(/\s+/).filter(Boolean);
+            if (!tokens.includes('nofullscreen')) {
+                tokens.push('nofullscreen');
+                video.setAttribute('controlslist', tokens.join(' '));
+            }
+        }
+        video.disablePictureInPicture = true;
     }
 
     return {

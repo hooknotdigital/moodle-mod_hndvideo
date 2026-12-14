@@ -20,6 +20,7 @@ use mod_hndvideo\local\captions;
 use mod_hndvideo\local\chapters;
 use mod_hndvideo\local\range_set;
 use mod_hndvideo\local\time_format;
+use mod_hndvideo\local\watermark;
 use renderable;
 use renderer_base;
 use templatable;
@@ -320,6 +321,10 @@ class player implements renderable, templatable {
         if ($isembed) {
             $config['embedurl'] = $embedurl;
             $config['videoid'] = $sourceref;
+        }
+        $watermarkconfig = watermark::config($context);
+        if ($watermarkconfig !== null) {
+            $config['watermark'] = $watermarkconfig;
         }
 
         return [

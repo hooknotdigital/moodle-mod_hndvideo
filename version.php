@@ -25,8 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'mod_hndvideo';
-$plugin->version = 2026121501;
+$plugin->version = 2026121600;
 $plugin->requires = 2024100700;
 $plugin->supported = [405, 503];
-$plugin->release = '0.8.0';
+$plugin->release = '0.9.0';
 $plugin->maturity = MATURITY_BETA;

@@ -39,6 +39,9 @@ class provider implements
     /**
      * Describe the personal data stored by mod_hndvideo.
      *
+     * When the video watermark is enabled, the viewer's name or username may be
+     * shown over the video to that viewer only; nothing for the watermark is stored.
+     *
      * @param collection $collection Metadata collection to populate.
      * @return collection
      */
