@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.1 (2026-12-16)
+## 0.9.1 (2026-12-15)
 
 * The video is now as large as the window allows. Before, on most laptop screens it was held to
   a short strip about 256 pixels high.
@@ -9,7 +9,7 @@
   the activity page says so above the player: teachers are told how to allow embedding in
   YouTube Studio, learners are asked to tell their teacher.
 
-## 0.9.0 (2026-12-16)
+## 0.9.0 (2026-12-14)
 
 * New: a watermark over every video, set once for the whole site under **Site administration >
   Plugins > Activity modules > Video Progress**. It shows an uploaded logo (PNG, JPEG or WebP) or
