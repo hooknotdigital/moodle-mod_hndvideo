@@ -286,7 +286,9 @@ class mod_hndvideo_mod_form extends moodleform_mod {
         $minuteskey = 'completionminutes' . $suffix;
 
         if (!empty($data->completionunlocked)) {
-            $autocompletion = !empty($data->completion) && ((int)$data->completion === COMPLETION_TRACKING_AUTOMATIC);
+            // On the Default activity completion page every field name ends with the suffix, this one too.
+            $completion = $data->{'completion' . $suffix} ?? null;
+            $autocompletion = !empty($completion) && ((int)$completion === COMPLETION_TRACKING_AUTOMATIC);
             if (empty($data->$enabledkey) || !$autocompletion) {
                 $data->$percentkey = 0;
             } else {

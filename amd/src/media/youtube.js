@@ -16,17 +16,23 @@
 /**
  * YouTube IFrame API adapter implementing the shared media interface.
  *
+ * YouTube's own controls are switched off and the player draws its own (mod_hndvideo/media/controls),
+ * as Moodle's own video player does for YouTube links.
+ *
  * @module     mod_hndvideo/media/youtube
  * @copyright  2026 Rohin Grover
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+import {create as createControls} from 'mod_hndvideo/media/controls';
 import {loadYouTube} from 'mod_hndvideo/media/loader';
 
 const POLL_MS = 250;
 const SEEK_THRESHOLD_MS = 1000;
 const READY_TIMEOUT_MS = 15000;
 const SEEK_GRACE_MS = 1500;
+const ASPECT_TIMEOUT_MS = 4000;
+const DEFAULT_ASPECT = 16 / 9;
 
 const ALLOWED_EVENTS = new Set([
     'playing',
@@ -75,6 +81,39 @@ const readPlayerDurationMs = (player) => {
 };
 
 /**
+ * Ask YouTube for the video's shape, so the player can fit the picture exactly. No cookies are sent.
+ *
+ * @param {string} videoid YouTube video id.
+ * @returns {Promise<number>} Width divided by height; 16:9 when YouTube does not answer in time.
+ */
+const fetchAspect = async(videoid) => {
+    if (typeof window.fetch !== 'function' || typeof window.AbortController !== 'function') {
+        return DEFAULT_ASPECT;
+    }
+    const controller = new window.AbortController();
+    const timer = window.setTimeout(() => controller.abort(), ASPECT_TIMEOUT_MS);
+    const watch = `https://www.youtube.com/watch?v=${encodeURIComponent(videoid)}`;
+    try {
+        const response = await window.fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(watch)}`, {
+            credentials: 'omit',
+            referrerPolicy: 'no-referrer',
+            signal: controller.signal,
+        });
+        if (!response.ok) {
+            return DEFAULT_ASPECT;
+        }
+        const data = await response.json();
+        const width = Number(data.width);
+        const height = Number(data.height);
+        return width > 0 && height > 0 ? width / height : DEFAULT_ASPECT;
+    } catch {
+        return DEFAULT_ASPECT;
+    } finally {
+        window.clearTimeout(timer);
+    }
+};
+
+/**
  * Create a YouTube media adapter inside the embed region.
  *
  * @param {HTMLElement} root Player root element.
@@ -102,6 +141,8 @@ export const create = (root, config) => {
         pendingSeekDeadline: 0,
         pollTimer: null,
         unavailable: false,
+        muted: null,
+        volume: null,
     };
 
     const emit = (name) => {
@@ -241,11 +282,16 @@ export const create = (root, config) => {
         }
     };
 
+    const aspect = fetchAspect(config.videoid);
+
     const ready = (async() => {
         const YT = await loadYouTube();
+        const frame = document.createElement('div');
+        frame.className = 'mod-hndvideo-frame';
         const target = document.createElement('div');
+        frame.appendChild(target);
         embed.textContent = '';
-        embed.appendChild(target);
+        embed.appendChild(frame);
 
         await new Promise((resolve, reject) => {
             let settled = false;
@@ -267,13 +313,14 @@ export const create = (root, config) => {
             }, READY_TIMEOUT_MS);
 
             const playerVars = {
+                controls: 0,
+                disablekb: 1,
+                fs: 0,
+                'iv_load_policy': 3,
                 rel: 0,
                 playsinline: 1,
                 origin: window.location.origin,
             };
-            if (config.watermark) {
-                playerVars.fs = 0;
-            }
             state.player = new YT.Player(target, {
                 host: 'https://www.youtube-nocookie.com',
                 videoId: config.videoid,
@@ -299,6 +346,11 @@ export const create = (root, config) => {
                         if (UNAVAILABLE_CODES.has(ev?.data) && !state.unavailable) {
                             state.unavailable = true;
                             emit('unavailable');
+                        } else if (!state.paused) {
+                            // Any other error stops playback, so the part watched ends here.
+                            state.paused = true;
+                            state.buffering = false;
+                            emit('pause');
                         }
                         finish(false, new Error('YouTube player error'));
                     },
@@ -307,7 +359,21 @@ export const create = (root, config) => {
         });
     })();
 
-    return {
+    const callPlayer = (method, ...args) => {
+        if (state.player && typeof state.player[method] === 'function') {
+            return state.player[method](...args);
+        }
+        return undefined;
+    };
+
+    // Captions use the player's captions module, which the IFrame API does not document; when it
+    // is missing, the captions button stays hidden.
+    const captionTracks = () => {
+        const tracks = callPlayer('getOption', 'captions', 'tracklist');
+        return Array.isArray(tracks) ? tracks : [];
+    };
+
+    const adapter = {
         ready,
         getCurrentMs: () => state.cachedCurrentMs,
         getDurationMs: () => state.cachedDurationMs,
@@ -344,6 +410,53 @@ export const create = (root, config) => {
         },
         isPictureInPicture: () => false,
         isUnavailable: () => state.unavailable,
+        getAvailableRates: () => {
+            const rates = callPlayer('getAvailablePlaybackRates');
+            if (!Array.isArray(rates) || rates.length === 0) {
+                return [100];
+            }
+            return rates.map((rate) => Math.round(rate * 100));
+        },
+        setRate: (rate) => callPlayer('setPlaybackRate', rate / 100),
+        // The player reports sound changes a moment late, so the last choice made here is kept.
+        isMuted: () => (state.muted === null ? Boolean(callPlayer('isMuted')) : state.muted),
+        mute: () => {
+            state.muted = true;
+            callPlayer('mute');
+        },
+        unMute: () => {
+            state.muted = false;
+            callPlayer('unMute');
+        },
+        getVolume: () => {
+            const value = state.volume === null ? callPlayer('getVolume') : state.volume;
+            return Number.isFinite(value) ? value : 100;
+        },
+        setVolume: (value) => {
+            state.volume = value;
+            callPlayer('setVolume', value);
+        },
+        hasCaptions: () => {
+            const modules = callPlayer('getOptions');
+            return Array.isArray(modules) && modules.includes('captions') && captionTracks().length > 0;
+        },
+        captionsOn: () => {
+            const track = callPlayer('getOption', 'captions', 'track');
+            return Boolean(track && track.languageCode);
+        },
+        setCaptions: (on) => {
+            if (!on) {
+                callPlayer('unloadModule', 'captions');
+                return;
+            }
+            callPlayer('loadModule', 'captions');
+            const tracks = captionTracks();
+            const lang = (document.documentElement.lang || '').split('-')[0];
+            const track = tracks.find((t) => t.languageCode === lang) || tracks[0];
+            if (track) {
+                callPlayer('setOption', 'captions', 'track', {languageCode: track.languageCode});
+            }
+        },
         on: (name, handler) => {
             if (!ALLOWED_EVENTS.has(name)) {
                 return;
@@ -354,4 +467,20 @@ export const create = (root, config) => {
             listeners.get(name).push(handler);
         },
     };
+
+    ready.then(async() => {
+        // The frame has nothing to focus with its own controls and keys off; the player's controls take focus instead.
+        const iframe = embed.querySelector('iframe');
+        if (iframe) {
+            iframe.setAttribute('tabindex', '-1');
+        }
+        return createControls(embed, adapter, {
+            poster: `https://i.ytimg.com/vi/${encodeURIComponent(config.videoid)}/hqdefault.jpg`,
+            maxRate: Number(config.maxspeed) || 0,
+            frame: embed.querySelector('.mod-hndvideo-frame'),
+            aspect: await aspect,
+        });
+    }).catch(() => null);
+
+    return adapter;
 };

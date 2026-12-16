@@ -322,6 +322,12 @@ class player implements renderable, templatable {
             $config['embedurl'] = $embedurl;
             $config['videoid'] = $sourceref;
         }
+        if ($sourcetype === 'youtube') {
+            $config['fullscreenlabels'] = [
+                'enter' => get_string('fullscreen', 'mod_hndvideo'),
+                'exit' => get_string('exit_fullscreen', 'mod_hndvideo'),
+            ];
+        }
         $watermarkconfig = watermark::config($context);
         if ($watermarkconfig !== null) {
             $config['watermark'] = $watermarkconfig;

@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.9.2 (2026-12-16)
+
+* YouTube videos now play with the activity's own controls, the same on every site: play and
+  pause, a position slider, sound, speed, captions when the video has them, and full screen.
+  The speed list offers only the speeds that still count towards progress.
+* To fit a YouTube video's picture to the player, the learner's browser asks youtube.com for the
+  video's width and height, without cookies.
+* A YouTube video has a Full screen button even when the watermark is off.
+* When the browser cannot show the video full screen itself (on an iPhone, for example), the
+  player now covers the whole window. Before, a strip of the page showed at the bottom.
+* In browsers built into other apps, the Full screen button could do nothing at all. If the browser
+  does not answer within a second, the player now covers the whole window instead.
+* Default activity completion now keeps the "Watched at least" percentage. Before, saving it there
+  stored 0%, so new videos started with requirements switched on and none chosen.
+* If YouTube stops a video with a playback error, the player shows it as paused and the time
+  watched ends there.
+
 ## 0.9.1 (2026-12-15)
 
 * The video is now as large as the window allows. Before, on most laptop screens it was held to

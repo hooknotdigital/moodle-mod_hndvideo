@@ -14,12 +14,14 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Video watermark overlay and full-screen wrapper controller.
+ * Video watermark overlay, with the wrapper's full screen controls.
  *
  * @module     mod_hndvideo/watermark
  * @copyright  2026 Rohin Grover
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
+import {init as initFullscreen} from 'mod_hndvideo/fullscreen';
 
 const MARGIN_RATIO = 0.04;
 const MOVE_INTERVAL_MS = 20000;
@@ -358,179 +360,6 @@ const attachTamperGuard = (state) => {
 };
 
 /**
- * Create a styled secondary button for entering or leaving full screen.
- *
- * @param {string} label Visible button label.
- * @param {string} action Data action attribute value.
- * @param {string} extraClass Optional extra CSS class.
- * @returns {HTMLButtonElement} Created button element.
- */
-const createButton = (label, action, extraClass) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = extraClass ? `btn btn-secondary btn-sm ${extraClass}` : 'btn btn-secondary btn-sm';
-    btn.dataset.action = action;
-    btn.textContent = label;
-    return btn;
-};
-
-/**
- * Place the Full screen button in the progress summary controls or beneath the wrapper.
- *
- * @param {HTMLElement} wrapper Video wrapper element.
- * @param {HTMLButtonElement} toggleBtn Full screen toggle button.
- */
-const placeToggleButton = (wrapper, toggleBtn) => {
-    const container = wrapper.closest('.mod-hndvideo-player-container') || wrapper.parentElement;
-    const summary = container
-        ? container.querySelector('[data-region="progress-panel"] .mod-hndvideo-progress-summary')
-        : null;
-
-    if (summary) {
-        let actions = summary.querySelector('.mod-hndvideo-summary-actions');
-        if (!actions) {
-            actions = document.createElement('div');
-            actions.className = 'mod-hndvideo-summary-actions';
-            const nextBtn = summary.querySelector('[data-action="next-unwatched"]');
-            if (nextBtn) {
-                actions.appendChild(nextBtn);
-            }
-            summary.appendChild(actions);
-        }
-        actions.appendChild(toggleBtn);
-        return;
-    }
-
-    const bar = document.createElement('div');
-    bar.className = 'mod-hndvideo-fullscreen-bar mb-2';
-    bar.appendChild(toggleBtn);
-    wrapper.insertAdjacentElement('afterend', bar);
-};
-
-/**
- * Exit whichever native fullscreen mode is currently active.
- *
- * @param {HTMLVideoElement|null} video Optional video element for WebKit fallback.
- */
-const exitNativeFullscreen = (video) => {
-    if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
-        document.exitFullscreen().catch(() => null);
-        return;
-    }
-    if (document.webkitFullscreenElement && typeof document.webkitExitFullscreen === 'function') {
-        document.webkitExitFullscreen();
-        return;
-    }
-    if (video && typeof video.webkitExitFullscreen === 'function') {
-        video.webkitExitFullscreen();
-    }
-};
-
-/**
- * Bind resize, fullscreen, iOS video fallback and Escape handlers.
- *
- * @param {Object} state Controller state.
- * @param {HTMLButtonElement} toggleBtn Button below the video.
- * @param {HTMLButtonElement} exitBtn Exit button inside the wrapper.
- */
-const attachFullscreenControls = (state, toggleBtn, exitBtn) => {
-    const {wrapper, config} = state;
-    const labels = config.labels || {};
-    const enterLabel = labels.enter || 'Full screen';
-    const exitLabel = labels.exit || 'Exit full screen';
-    const video = wrapper.querySelector('[data-region="video"]');
-
-    const syncUi = () => {
-        const active = state.nativeFullscreen || state.pageFill;
-        wrapper.classList.toggle('mod-hndvideo-fullscreen-active', active);
-        wrapper.classList.toggle('mod-hndvideo-pagefill', state.pageFill);
-        document.documentElement.classList.toggle('mod-hndvideo-scroll-lock', state.pageFill);
-        document.body.classList.toggle('mod-hndvideo-scroll-lock', state.pageFill);
-        toggleBtn.textContent = active ? exitLabel : enterLabel;
-        toggleBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
-        exitBtn.hidden = !active;
-        applyLayout(state);
-    };
-
-    const enterPageFill = () => {
-        state.pageFill = true;
-        syncUi();
-    };
-
-    const exitFullscreen = () => {
-        state.pageFill = false;
-        if (document.fullscreenElement === wrapper || document.webkitFullscreenElement === wrapper) {
-            exitNativeFullscreen(null);
-        }
-        state.nativeFullscreen = false;
-        syncUi();
-    };
-
-    const enterFullscreen = () => {
-        const requestFn = wrapper.requestFullscreen || wrapper.webkitRequestFullscreen;
-        const canNative = typeof requestFn === 'function'
-            && document.fullscreenEnabled !== false
-            && document.webkitFullscreenEnabled !== false;
-        if (!canNative) {
-            enterPageFill();
-            return;
-        }
-        try {
-            const result = requestFn.call(wrapper);
-            if (result && typeof result.catch === 'function') {
-                result.catch(() => {
-                    enterPageFill();
-                    return null;
-                });
-            }
-        } catch {
-            enterPageFill();
-        }
-    };
-
-    toggleBtn.addEventListener('click', () => {
-        if (state.nativeFullscreen || state.pageFill) {
-            exitFullscreen();
-            return;
-        }
-        enterFullscreen();
-    });
-
-    exitBtn.addEventListener('click', () => {
-        exitFullscreen();
-        toggleBtn.focus();
-    });
-
-    const onFullscreenChange = () => {
-        const fsEl = document.fullscreenElement || document.webkitFullscreenElement || null;
-        if (video && fsEl === video) {
-            exitNativeFullscreen(video);
-            enterPageFill();
-            return;
-        }
-        state.nativeFullscreen = fsEl === wrapper;
-        syncUi();
-    };
-
-    document.addEventListener('fullscreenchange', onFullscreenChange);
-    document.addEventListener('webkitfullscreenchange', onFullscreenChange);
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && state.pageFill) {
-            exitFullscreen();
-            toggleBtn.focus();
-        }
-    });
-
-    if (video) {
-        video.addEventListener('webkitbeginfullscreen', () => {
-            exitNativeFullscreen(video);
-            enterPageFill();
-        });
-        video.addEventListener('loadedmetadata', () => applyLayout(state));
-    }
-};
-
-/**
  * Observe wrapper resizes using ResizeObserver or window resize fallback.
  *
  * @param {Object} state Controller state.
@@ -554,10 +383,11 @@ const attachResizeListener = (state) => {
  * @param {HTMLElement} wrapper Video wrapper element (.mod-hndvideo-video-wrapper).
  * @param {Object} config Watermark configuration from the server.
  * @param {Object} media Active media adapter instance.
+ * @returns {Object|null} The full screen controller, or null without a wrapper or configuration.
  */
 export const init = (wrapper, config, media) => {
     if (!wrapper || !config) {
-        return;
+        return null;
     }
 
     const state = {
@@ -566,33 +396,24 @@ export const init = (wrapper, config, media) => {
         overlay: null,
         spotIndex: config.position === 'moving' ? Math.floor(Math.random() * MOVING_SPOTS.length) : 0,
         fadingOut: false,
-        nativeFullscreen: false,
-        pageFill: false,
         isInternalUpdate: false,
         wrapperObserver: null,
         overlayObserver: null,
     };
 
-    const labels = config.labels || {};
-    const enterLabel = labels.enter || 'Full screen';
-    const exitLabel = labels.exit || 'Exit full screen';
-
     const overlay = createOverlay(config, () => applyLayout(state));
     state.overlay = overlay;
     wrapper.appendChild(overlay);
 
-    const exitBtn = createButton(exitLabel, 'exit-fullscreen', 'mod-hndvideo-fullscreen-exit');
-    exitBtn.hidden = true;
-    wrapper.appendChild(exitBtn);
-
-    const toggleBtn = createButton(enterLabel, 'toggle-fullscreen', '');
-    toggleBtn.setAttribute('aria-pressed', 'false');
-    placeToggleButton(wrapper, toggleBtn);
+    const fullscreen = initFullscreen(wrapper, config.labels, () => applyLayout(state));
 
     applyLayout(state);
     attachTamperGuard(state);
     attachResizeListener(state);
-    attachFullscreenControls(state, toggleBtn, exitBtn);
+    const video = wrapper.querySelector('[data-region="video"]');
+    if (video) {
+        video.addEventListener('loadedmetadata', () => applyLayout(state));
+    }
     scheduleMoves(state);
 
     if (media && media.ready && typeof media.ready.then === 'function') {
@@ -601,4 +422,6 @@ export const init = (wrapper, config, media) => {
             return null;
         }).catch(() => null);
     }
+
+    return fullscreen;
 };

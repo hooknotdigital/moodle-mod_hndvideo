@@ -310,4 +310,35 @@ final class watermark_test extends \advanced_testcase {
         $this->assertSame(get_string('fullscreen', 'mod_hndvideo'), $configon['watermark']['labels']['enter']);
         $this->assertSame(get_string('exit_fullscreen', 'mod_hndvideo'), $configon['watermark']['labels']['exit']);
     }
+    /**
+     * YouTube videos get full screen labels of their own, so the player offers full screen without a watermark.
+     */
+    public function test_player_config_has_fullscreen_labels_for_youtube_only(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $PAGE->set_course($course);
+        $renderer = $PAGE->get_renderer('core');
+        $this->setUser($student);
+        set_config('watermark', 0, 'mod_hndvideo');
+
+        $configs = [];
+        foreach (['youtube' => 'aqz-KE-bpKQ', 'vimeo' => '76979871', 'upload' => ''] as $type => $ref) {
+            $video = $this->getDataGenerator()->create_module('hndvideo', ['course' => $course->id,
+                'sourcetype' => $type, 'sourceref' => $ref]);
+            $cm = get_coursemodule_from_instance('hndvideo', $video->id, $course->id, false, MUST_EXIST);
+            $url = $type === 'upload' ? 'https://example.com/video.mp4' : '';
+            $renderable = new \mod_hndvideo\output\player($video, $cm, $url, 'video/mp4', false, false, null);
+            $configs[$type] = json_decode($renderable->export_for_template($renderer)['configjson'], true);
+        }
+
+        $this->assertSame([
+            'enter' => get_string('fullscreen', 'mod_hndvideo'),
+            'exit' => get_string('exit_fullscreen', 'mod_hndvideo'),
+        ], $configs['youtube']['fullscreenlabels']);
+        $this->assertArrayNotHasKey('fullscreenlabels', $configs['vimeo']);
+        $this->assertArrayNotHasKey('fullscreenlabels', $configs['upload']);
+    }
 }

@@ -28,6 +28,7 @@ import {getString} from 'core/str';
 import {create as createHtml5Media} from 'mod_hndvideo/media/html5';
 import {create as createVimeoMedia} from 'mod_hndvideo/media/vimeo';
 import {create as createYouTubeMedia} from 'mod_hndvideo/media/youtube';
+import {init as initFullscreen} from 'mod_hndvideo/fullscreen';
 import {init as initWatermark} from 'mod_hndvideo/watermark';
 
 const REPORT_INTERVAL_MS = 10000;
@@ -1136,11 +1137,12 @@ export const init = async(containerId) => {
     }
 
     const dom = queryDom(root);
-    if (config.watermark) {
-        const wrapper = root.querySelector('.mod-hndvideo-video-wrapper');
-        if (wrapper) {
-            initWatermark(wrapper, config.watermark, media);
-        }
+    const wrapper = root.querySelector('.mod-hndvideo-video-wrapper');
+    if (wrapper && config.watermark) {
+        initWatermark(wrapper, config.watermark, media);
+    } else if (wrapper && config.fullscreenlabels) {
+        // YouTube's own full screen button is off, so the player offers its own.
+        initFullscreen(wrapper, config.fullscreenlabels, null);
     }
 
     // Shown above the player, where people look when YouTube shows its own grey "Video
@@ -1155,7 +1157,6 @@ export const init = async(containerId) => {
         alert.setAttribute('role', 'alert');
         alert.dataset.region = 'unavailable';
         alert.textContent = await getString(key, 'mod_hndvideo');
-        const wrapper = root.querySelector('.mod-hndvideo-video-wrapper');
         if (wrapper) {
             wrapper.parentNode.insertBefore(alert, wrapper);
         } else {

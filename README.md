@@ -27,11 +27,13 @@ teacher opens the activity page, or it can be typed directly into the form.
 
 ## For site administrators: YouTube and Vimeo
 
-A YouTube or Vimeo video plays in the learner's browser straight from that service, as any
-embedded video does. The service receives the learner's IP address and browser details. Moodle
-sends it no names, grades or other user data. The activity page shows a line under the player
-linking to the YouTube Terms of Service and the Google Privacy Policy, or to the Vimeo Privacy
-Policy, and the plugin declares both services in Moodle's privacy registry.
+A YouTube or Vimeo video plays in the learner's browser straight from that service, as any embedded
+video does. The service receives the learner's IP address and browser details. Moodle sends it no
+names, grades or other user data. For a YouTube video the learner's browser also asks youtube.com
+for the video's width and height, without cookies, so the picture fits the player. The activity
+page shows a line under the player linking to the YouTube Terms of Service and the Google Privacy
+Policy, or to the Vimeo Privacy Policy, and the plugin declares both services in Moodle's privacy
+registry.
 
 Mention YouTube and Vimeo in your site's own privacy policy if your teachers use them. For
 training where you need full control over the video and its availability, upload the file or
@@ -146,7 +148,7 @@ and deletion requests, and in course backups that include user data.
     matching the learner's language (or its base language, or else the first file) is enabled at
     the start.
   * **YouTube and Vimeo**: Caption files are used for the interactive transcript below the player,
-    while YouTube's or Vimeo's own captions remain available in the embedded player.
+    while the video's own YouTube or Vimeo captions can still be turned on in the player.
 * **Interactive transcript**: When at least one caption file has cues, a collapsible **Transcript**
   section appears below the chapters (closed at first, and usable without JavaScript). Learners can
   filter lines with **Search the transcript** (case-insensitive, with live match counts), select a

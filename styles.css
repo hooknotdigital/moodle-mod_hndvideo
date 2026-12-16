@@ -43,6 +43,7 @@
 }
 
 .mod-hndvideo-embed {
+    position: relative;
     aspect-ratio: 16 / 9;
     width: 100%;
     max-width: calc((100vh - 9rem) * 16 / 9);
@@ -54,6 +55,228 @@
     width: 100%;
     height: 100%;
     border: 0;
+}
+
+/* The player's own controls over a YouTube video, whose own controls are switched off. */
+.mod-hndvideo-embed .mod-hndvideo-frame {
+    position: absolute;
+    inset: 0;
+}
+
+/* Sized and placed by the player script to fit the video's own shape. */
+.mod-hndvideo-embed .mod-hndvideo-frame.mod-hndvideo-frame-fitted {
+    inset: auto;
+}
+
+.mod-hndvideo-embed.mod-hndvideo-own-controls {
+    /* Its own layer, so every browser clips the service's frame, which is taller than the region. */
+    isolation: isolate;
+    overflow: hidden;
+    background-color: var(--bs-black, #000);
+}
+
+.mod-hndvideo-own-controls .mod-hndvideo-shield {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    cursor: pointer;
+}
+
+.mod-hndvideo-own-controls .mod-hndvideo-cover {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--bs-black, #000);
+}
+
+.mod-hndvideo-own-controls .mod-hndvideo-cover[hidden] {
+    display: none;
+}
+
+.mod-hndvideo-own-controls .mod-hndvideo-cover-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+    user-select: none;
+}
+
+.mod-hndvideo-own-controls .mod-hndvideo-control {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0.5rem;
+    border: 0;
+    border-radius: 0.375rem;
+    background: transparent;
+    color: var(--bs-white, #fff);
+    line-height: 1;
+}
+
+.mod-hndvideo-own-controls .mod-hndvideo-control svg {
+    width: 1.5rem;
+    height: 1.5rem;
+}
+
+.mod-hndvideo-own-controls .mod-hndvideo-control:hover {
+    background-color: rgba(255, 255, 255, 0.15);
+}
+
+.mod-hndvideo-own-controls .mod-hndvideo-control:focus-visible,
+.mod-hndvideo-own-controls .mod-hndvideo-seek:focus-visible,
+.mod-hndvideo-own-controls .mod-hndvideo-volume:focus-visible,
+.mod-hndvideo-own-controls .mod-hndvideo-speed:focus-visible {
+    outline: 2px solid var(--bs-white, #fff);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px var(--bs-black, #000);
+}
+
+.mod-hndvideo-own-controls .mod-hndvideo-control[hidden] {
+    display: none;
+}
+
+.mod-hndvideo-own-controls .mod-hndvideo-centre {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.mod-hndvideo-own-controls .mod-hndvideo-centre[hidden] {
+    display: none;
+}
+
+.mod-hndvideo-own-controls .mod-hndvideo-cover-play {
+    position: relative;
+    width: var(--mod-hndvideo-centre-size, 4.5rem);
+    height: var(--mod-hndvideo-centre-size, 4.5rem);
+    border-radius: 50%;
+    pointer-events: auto;
+    background-color: rgba(0, 0, 0, 0.8);
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+}
+
+.mod-hndvideo-own-controls .mod-hndvideo-cover-play svg {
+    width: calc(var(--mod-hndvideo-centre-size, 4.5rem) * 0.55);
+    height: calc(var(--mod-hndvideo-centre-size, 4.5rem) * 0.55);
+}
+
+.mod-hndvideo-own-controls .mod-hndvideo-cover-play:hover {
+    background-color: rgba(0, 0, 0, 0.95);
+}
+
+.mod-hndvideo-own-controls .mod-hndvideo-controls {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 1.5rem 0.5rem 0.25rem;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0));
+    color: var(--bs-white, #fff);
+    transition: opacity 0.2s ease;
+}
+
+.mod-hndvideo-own-controls.mod-hndvideo-controls-hidden .mod-hndvideo-controls {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.mod-hndvideo-own-controls.mod-hndvideo-controls-hidden .mod-hndvideo-shield {
+    cursor: none;
+}
+
+.mod-hndvideo-own-controls .mod-hndvideo-time {
+    flex: 0 0 auto;
+    padding-inline: 0.25rem;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.mod-hndvideo-own-controls .mod-hndvideo-seek {
+    flex: 1 1 auto;
+    min-width: 3rem;
+    min-height: 2.75rem;
+    margin: 0;
+    accent-color: var(--bs-primary, #0f6cbf);
+    cursor: pointer;
+}
+
+.mod-hndvideo-own-controls .mod-hndvideo-volume {
+    flex: 0 0 5rem;
+    width: 5rem;
+    min-height: 2.75rem;
+    margin: 0;
+    accent-color: var(--bs-white, #fff);
+    cursor: pointer;
+}
+
+.mod-hndvideo-own-controls .mod-hndvideo-speed {
+    flex: 0 0 auto;
+    min-height: 2.75rem;
+    padding: 0 0.25rem;
+    border: 0;
+    border-radius: 0.375rem;
+    background-color: transparent;
+    color: var(--bs-white, #fff);
+    font-size: 0.875rem;
+    cursor: pointer;
+}
+
+.mod-hndvideo-own-controls .mod-hndvideo-speed option {
+    color: var(--bs-body-color, #1d2125);
+    background-color: var(--bs-body-bg, #fff);
+}
+
+/* Narrow players: the time and the volume slider make way for the position slider. */
+.mod-hndvideo-own-controls .mod-hndvideo-blocker {
+    display: none;
+    position: absolute;
+    inset-inline: 0;
+    z-index: 2;
+}
+
+.mod-hndvideo-own-controls .mod-hndvideo-blocker-top {
+    top: 0;
+    height: 30%;
+}
+
+.mod-hndvideo-own-controls .mod-hndvideo-blocker-bottom {
+    bottom: 0;
+    height: 25%;
+}
+
+.mod-hndvideo-own-controls.mod-hndvideo-tapthrough .mod-hndvideo-blocker {
+    display: block;
+}
+
+.mod-hndvideo-own-controls.mod-hndvideo-tapthrough .mod-hndvideo-shield,
+.mod-hndvideo-own-controls.mod-hndvideo-tapthrough .mod-hndvideo-cover,
+.mod-hndvideo-own-controls.mod-hndvideo-tapthrough .mod-hndvideo-cover-play {
+    pointer-events: none;
+}
+
+.mod-hndvideo-own-controls.mod-hndvideo-narrow .mod-hndvideo-time,
+.mod-hndvideo-own-controls.mod-hndvideo-narrow .mod-hndvideo-volume {
+    display: none;
+}
+
+.mod-hndvideo-own-controls.mod-hndvideo-tiny [data-action="mute"] {
+    display: none;
 }
 
 /* Very short windows (a phone held sideways): keep a usable size and let the page scroll. */
@@ -289,11 +512,12 @@
     justify-content: center;
 }
 
+/* Fixed sizes, so the wrapper's bottom margin cannot shorten it. */
 .mod-hndvideo-video-wrapper.mod-hndvideo-pagefill {
     position: fixed;
     inset: 0;
-    width: auto;
-    height: auto;
+    width: 100%;
+    height: 100%;
     z-index: 2000;
 }
 
