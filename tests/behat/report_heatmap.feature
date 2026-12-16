@@ -44,5 +44,6 @@ Feature: View the class heatmap, drop-off point, and rewatch hotspots on the rep
     And I follow "View report"
     Then I should see "Where learners watch"
     And I should see "0:20 to 0:40 was watched more than once by up to 2 of 3 learners."
-    When I click on "Show chart data" "link"
+    # Core's toggle is a link on Moodle 4.5 and a button from MDL-66352 on, so it is found by what both have.
+    When I click on ".chart-table-expand [aria-controls]" "css_element"
     Then I should see "Learners who watched it more than once"
