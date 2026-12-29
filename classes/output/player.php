@@ -275,7 +275,10 @@ class player implements renderable, templatable {
                     $selectedtrack['filename'],
                     null
                 );
-                $singleselect->set_label(get_string('transcript_language', 'mod_hndvideo'), ['class' => 'accesshide']);
+                $singleselect->set_label(
+                    get_string('transcript_language', 'mod_hndvideo'),
+                    ['class' => 'mod-hndvideo-unseen']
+                );
                 $transcriptselect = $output->render($singleselect);
                 $hastranscriptselect = true;
             }

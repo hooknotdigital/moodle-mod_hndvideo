@@ -149,7 +149,7 @@
                         <div class="mod-hndvideo-chapter-marker" style="left: {{leftpct}}%;" aria-hidden="true" title="{{plaintitle}}"></div>
                     {{/chaptermarkers}}
                 </div>
-                <span class="accesshide" data-region="progress-sr">{{progressaria}}</span>
+                <span class="mod-hndvideo-unseen" data-region="progress-sr">{{progressaria}}</span>
                 <div class="mod-hndvideo-progress-summary mb-2">
                     <div class="mod-hndvideo-gap-row">
                         <strong data-region="watched-text">{{watchedtext}}</strong>
@@ -202,7 +202,7 @@
                                 {{#showchapterchecks}}
                                     <span class="mod-hndvideo-chapter-watched{{^watched}} d-none{{/watched}}" data-region="chapter-watched">
                                         {{{checkedicon}}}
-                                        <span class="accesshide">{{#str}}chapter_watched, mod_hndvideo{{/str}}</span>
+                                        <span class="mod-hndvideo-unseen">{{#str}}chapter_watched, mod_hndvideo{{/str}}</span>
                                     </span>
                                 {{/showchapterchecks}}
                             </button>
@@ -223,7 +223,7 @@
                             </div>
                         {{/hastranscriptselect}}
                         <div class="mod-hndvideo-transcript-search">
-                            <label for="mod-hndvideo-transcript-search-{{cmid}}" class="accesshide">{{#str}}transcript_search, mod_hndvideo{{/str}}</label>
+                            <label for="mod-hndvideo-transcript-search-{{cmid}}" class="mod-hndvideo-unseen">{{#str}}transcript_search, mod_hndvideo{{/str}}</label>
                             <input type="search"
                                    id="mod-hndvideo-transcript-search-{{cmid}}"
                                    class="form-control form-control-sm"

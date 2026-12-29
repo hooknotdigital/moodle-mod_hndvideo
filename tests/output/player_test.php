@@ -51,6 +51,40 @@ final class player_test extends \advanced_testcase {
     }
 
     /**
+     * Every text for screen readers only uses the plugin's own class, which the plugin's styles hide.
+     */
+    public function test_texts_for_screen_readers_use_own_class(): void {
+        global $PAGE;
+
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $video = $this->getDataGenerator()->create_module('hndvideo', [
+            'course' => $course->id,
+            'durationms' => 600000,
+            'chapters' => '0:00 Start',
+        ]);
+        foreach (['a.en.vtt', 'b.hi.vtt'] as $filename) {
+            get_file_storage()->create_file_from_string([
+                'contextid' => \context_module::instance($video->cmid)->id,
+                'component' => 'mod_hndvideo',
+                'filearea' => 'captions',
+                'itemid' => 0,
+                'filepath' => '/',
+                'filename' => $filename,
+            ], "WEBVTT\n\n00:00.000 --> 00:02.000\nLine\n");
+        }
+        $cm = get_coursemodule_from_instance('hndvideo', $video->id, $course->id, false, MUST_EXIST);
+        $player = new player($video, $cm, 'https://example.com/video.mp4', 'video/mp4', false, false, null);
+        $PAGE->set_url('/mod/hndvideo/view.php', ['id' => $cm->id]);
+        $html = $PAGE->get_renderer('core')->render($player);
+
+        // The progress, the tick of the chapter, the label of the transcript's language and the label of its search.
+        $this->assertSame(4, substr_count($html, 'class="mod-hndvideo-unseen"'));
+        $this->assertStringNotContainsString('accesshide', $html);
+        $this->assertStringContainsString('.mod-hndvideo-unseen {', file_get_contents(__DIR__ . '/../../styles.css'));
+    }
+
+    /**
      * Export the player of a 10 minute video for a learner with the given saved progress.
      *
      * @param int $noskip 1 when skipping ahead is not allowed.

@@ -21,6 +21,19 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+/* For screen readers only. Moodle and Bootstrap have changed the name of their own class for this between versions. */
+.mod-hndvideo-unseen {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+
 .mod-hndvideo-player-container {
     max-width: 960px;
     margin-inline: auto;

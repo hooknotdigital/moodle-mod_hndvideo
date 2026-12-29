@@ -1,16 +1,19 @@
 # Changelog
 
-## 0.9.3 (2026-12-28)
+## 0.9.3 (2026-12-29)
 
 * Saving an activity's settings while its completion settings are locked no longer removes the
   "Watched at least" and "Spent at least" rules. Before, any such save set both to none. **Please
   check your existing activities**: one that has automatic completion but neither rule may have lost
-  it this way. Choose **Unlock completion settings**, set the rule again and save.
+  it this way. Choose **Unlock completion settings**, set the rule again and save. Moodle then deletes
+  the completion recorded for this activity, and for the course if the activity counts towards it, and
+  works it out again. Completion dates can change, and completion that somebody set by hand is lost.
 * One late or lost request no longer stops the rest of the video from counting. Time not used by one
   report stays available for the next ones from the same page, up to 33 minutes, which is as much as
   the page keeps while the connection is down.
 * Where skipping ahead is not allowed, the message about a part that did not count now says how to go
   back to where counting stopped, and the learner can no longer move ahead of that point.
+* The message about a part that did not count now goes away as soon as watching counts again.
 * Where skipping ahead is not allowed, the video no longer resumes past the furthest point that
   counted.
 * If the first request of a visit fails or is slow, watching is still saved. If saving keeps failing, the
@@ -27,7 +30,8 @@
   video.
 * Changing the video link in the settings now takes out the length of the old video at once and looks
   up the length of the new one. The length is also looked up when the form opens with a link and no
-  length.
+  length. A length you type for the new link stays when the form comes back with an error, even if it
+  is the same as the old one.
 * The help of the video file and the video link now says that parts watched in the old video go on
   counting when you replace the video.
 * A saved length that is more than half a second too long is now corrected when a teacher opens the
@@ -39,6 +43,8 @@
   cannot be loaded. The activity chooser now names YouTube, Vimeo and direct links.
 * The privacy information names every YouTube address the learner's browser uses, and the data export
   includes the last page token and batch number.
+* Texts for screen readers only are now hidden by the plugin's own styles, because Moodle 6.0 gives up
+  the class used before.
 
 ## 0.9.2 (2026-12-16)
 

@@ -83,6 +83,19 @@ Feature: Watching that is interrupted
     When I move the video to "5" seconds
     Then I should see "You can skip ahead only to parts you have watched."
 
+  Scenario: The message about a refused part goes away when watching counts again
+    Given "student1" has watched "7" seconds of video "Sample video"
+    And I am on the "Sample video" "hndvideo activity" page
+    And the progress of "student1" in video "Sample video" is deleted
+    And I play the video until "9" seconds
+    And I pause the video
+    And I should see "This part did not count because skipping ahead is not allowed."
+    When I press "Go to the next part you have not watched"
+    And I play the video until "2" seconds
+    And I pause the video
+    Then I should not see "This part did not count"
+    And I should not see "Watched 0%"
+
   Scenario: A part refused as too fast names the button that goes back when the learner may not skip
     Given I play the video until "1" seconds
     And I pause the video

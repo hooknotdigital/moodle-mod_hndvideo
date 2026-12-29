@@ -525,6 +525,15 @@ export const init = (savedType = '', savedLink = '', savedLength = '') => {
         statusArea.textContent = '';
     });
 
+    // A length that belongs to another link can read the same as the saved one. Write it another way (2:00.0 for 2:00),
+    // or it would be taken for the saved length and taken out when the form comes back with an error.
+    lengthInput.form.addEventListener('submit', () => {
+        const length = lengthInput.value.trim();
+        if (savedKey !== null && lengthKey !== savedKey && length === savedLength && !/\.\d{3}$/.test(length)) {
+            lengthInput.value = length + (length.includes('.') ? '0' : '.0');
+        }
+    });
+
     linkInput.addEventListener('input', () => {
         // An answer about the link before this change must not fill the field.
         activeRequestId += 1;

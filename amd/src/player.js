@@ -775,6 +775,7 @@ const createTrackingState = (media, config) => ({
     sending: false,
     failedSends: 0,
     savingNoticeShown: false,
+    refusalMessage: null,
     programmaticSeek: false,
     resumedApplied: false,
     pausedByHidden: false,
@@ -904,6 +905,13 @@ const bindTracking = (media, config, dom, durationReporter) => {
             }
             if (messages.length > 0) {
                 renderMessages(dom.messages, messages);
+                state.refusalMessage = refused && dom.messages ? dom.messages.firstElementChild : null;
+            } else if (state.refusalMessage && response.results.some((result) => result.accepted)) {
+                // Watching counts again. Another message may have taken the place of the refusal since; that one stays.
+                if (state.refusalMessage.isConnected) {
+                    renderMessages(dom.messages, []);
+                }
+                state.refusalMessage = null;
             }
             state.sending = false;
             if (state.pending.length > 0) {

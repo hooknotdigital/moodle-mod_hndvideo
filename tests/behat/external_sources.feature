@@ -109,6 +109,23 @@ Feature: YouTube, Vimeo, and direct video links with watching progress
     And the field "Length of the video" matches value ""
 
   @javascript
+  Scenario: A length typed for a new link stays after an error when it is the same as the old one
+    Given the following "activities" exist:
+      | activity | course | name        | sourcetype | sourceref                      | durationms |
+      | hndvideo | C1     | Link lesson | url        | https://example.com/lesson.mp4 | 120000     |
+    And I am on the "Link lesson" "hndvideo activity editing" page logged in as "teacher1"
+    And I expand all fieldsets
+    And I set the field "Video link" to "https://127.0.0.1:9/other.mp4"
+    And I set the field "Length of the video" to "2:00"
+    And I set the field "Chapters" to "No time here"
+    When I press "Save and display"
+    Then the field "Video link" matches value "https://127.0.0.1:9/other.mp4"
+    And the field "Length of the video" matches value "2:00.0"
+    # The same again when the error is still there.
+    When I press "Save and display"
+    Then the field "Length of the video" matches value "2:00.0"
+
+  @javascript
   Scenario: The length is looked up when the form opens with a link and no length
     Given the following "activities" exist:
       | activity | course | name        | sourcetype | sourceref                     | durationms |

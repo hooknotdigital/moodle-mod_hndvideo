@@ -1,9 +1,9 @@
 # Video Progress (mod_hndvideo)
 
-A Moodle activity module for uploaded MP4 and WebM videos, YouTube videos, Vimeo videos,
-and direct MP4 or WebM links with server-validated watching progress, anti-skip enforcement,
-playback speed limits, resume from the last position, and completion by share watched or
-time spent watching.
+A Moodle activity module for uploaded MP4 and WebM videos, YouTube videos, Vimeo videos, and direct
+MP4 or WebM links with server-validated watching progress, anti-skip enforcement, playback speed
+limits, resume from the last position (or, where skipping ahead is not allowed, from the furthest
+point that counted if that is earlier), and completion by share watched or time spent watching.
 
 ## Video sources and privacy
 
@@ -44,9 +44,12 @@ link to a file on your own server instead. Blocking skips can be turned off per 
 ## Personal data
 
 For each learner and activity, the plugin stores the parts watched, the percentage, the time spent
-watching, the last position, how often each hundredth of the video was played, and when the record
-was made and last changed. It stays in your Moodle database. It is included in Moodle's data export
-and deletion requests, and in course backups that include user data.
+watching, the furthest point reached without a gap, the last position, how often each hundredth of
+the video was played, and when the record was made and last changed. So that the same watching is
+not counted twice, it also stores the time from which the next report is measured, a random code
+for the open page and the number of that page's last report. All of it stays in your Moodle
+database. It is included in Moodle's data export and deletion requests, and in course backups that
+include user data.
 
 ## Features
 
@@ -162,8 +165,8 @@ and deletion requests, and in course backups that include user data.
 
 ## Watermark
 
-The watermark puts a mark over the video picture, so a screen recording shows whose account it came
-from. It discourages copying; it cannot stop it.
+The watermark puts a mark over the video picture. With a name or username, a screen recording shows
+whose account it came from. It discourages copying; it cannot stop it.
 
 * **Settings**: under **Site administration > Plugins > Activity modules > Video Progress**. They
   apply to every Video Progress activity on the site.
