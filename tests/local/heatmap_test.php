@@ -447,4 +447,34 @@ final class heatmap_test extends \advanced_testcase {
         $this->assertSame($queriesbefore, $DB->perf_get_queries());
         $this->assertSame([3, 2, 1], $counts);
     }
+
+    /**
+     * The chart asks the database for watching data only, never for names.
+     */
+    public function test_chart_does_not_read_names(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $clock = $this->mock_clock_with_frozen();
+        $course = $this->getDataGenerator()->create_course();
+        $video = $this->getDataGenerator()->create_module('hndvideo', [
+            'course' => $course->id,
+            'durationms' => 10000,
+        ]);
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $this->watch_segment($clock, $student, (int)$video->cmid, 0, 5000);
+
+        $cm = get_fast_modinfo($course)->get_cm($video->cmid);
+        $record = $DB->get_record('hndvideo', ['id' => $video->id], '*', MUST_EXIST);
+
+        ob_start();
+        $DB->set_debug(true);
+        $heatmap = new heatmap($record, $cm, \context_module::instance($cm->id), 0);
+        $DB->set_debug(false);
+        $queries = (string)ob_get_clean();
+
+        $this->assertSame(1, $heatmap->get_started());
+        $this->assertStringContainsString('playcounts', $queries);
+        $this->assertStringNotContainsString('lastname', $queries);
+    }
 }

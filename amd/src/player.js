@@ -34,6 +34,9 @@ import {init as initWatermark} from 'mod_hndvideo/watermark';
 const REPORT_INTERVAL_MS = 10000;
 const MAX_BATCH_SIZE = 20;
 const SKIP_TOLERANCE_MS = 1000;
+// The server accepts a part that starts this close after the furthest counted point (SKIP_TOLERANCE_MS there).
+const SERVER_SKIP_TOLERANCE_MS = 2000;
+// The server keeps the time for this many parts (MAX_UNUSED_SEC in classes/local/progress_manager.php).
 const MAX_PENDING = 200;
 // Matches the server's join rule: parts of half a second or less between watched parts do not count as gaps.
 const JOIN_GAP_MS = 500;
@@ -41,6 +44,7 @@ const MIN_DURATION_MS = 1000;
 const MAX_DURATION_MS = 86400000;
 const CHAPTER_ALLOWANCE_MS = 1000;
 const TRANSCRIPT_SEARCH_THROTTLE_MS = 150;
+const FAILED_SENDS_BEFORE_NOTICE = 3;
 
 const REFUSAL_STRINGS = {
     invalid: 'refused_invalid',
@@ -585,9 +589,10 @@ const renderMessages = (container, messages) => {
  * @param {Array<Object>} results Server results array.
  * @param {Array<Object>} sentSegments Segments sent in the batch.
  * @param {number} maxspeed Configured maximum speed percentage.
+ * @param {boolean} cangoback Whether "Go to the next part you have not watched" leads to where counting stopped.
  * @returns {Promise<Array<string>>}
  */
-const resolveRefusalMessages = async(results, sentSegments, maxspeed) => {
+const resolveRefusalMessages = async(results, sentSegments, maxspeed, cangoback) => {
     const seen = new Set();
     const messages = [];
     for (let i = 0; i < results.length; i++) {
@@ -602,6 +607,8 @@ const resolveRefusalMessages = async(results, sentSegments, maxspeed) => {
                 rate: formatRate(sentRate),
                 maxspeed: formatRate(maxspeed),
             }));
+        } else if (result.reason === 'clock' && cangoback) {
+            messages.push(await getString('refused_clock_goback', 'mod_hndvideo'));
         } else if (Object.prototype.hasOwnProperty.call(REFUSAL_STRINGS, result.reason)) {
             messages.push(await getString(REFUSAL_STRINGS[result.reason], 'mod_hndvideo'));
         }
@@ -683,6 +690,7 @@ const updateProgressUI = async(dom, state, durationms, chapters) => {
  */
 const queryDom = (root) => ({
     messages: root.querySelector('[data-region="messages"]'),
+    savingNotice: root.querySelector('[data-region="saving-notice"]'),
     trackBar: root.querySelector('[data-region="track-bar"]'),
     progressSr: root.querySelector('[data-region="progress-sr"]'),
     watchedText: root.querySelector('[data-region="watched-text"]'),
@@ -765,6 +773,8 @@ const createTrackingState = (media, config) => ({
     sessionStarted: false,
     startPromise: null,
     sending: false,
+    failedSends: 0,
+    savingNoticeShown: false,
     programmaticSeek: false,
     resumedApplied: false,
     pausedByHidden: false,
@@ -785,12 +795,12 @@ const bindTracking = (media, config, dom, durationReporter) => {
     // Start the session as soon as the player is ready, so a slow server has answered before watching
     // begins and the server's clock already covers the first part watched.
     state.sessionStarted = true;
-    state.startPromise = callStartWatching(config.cmid);
-    // A failed start is reported when the first batch waits for it; this only stops an unhandled-rejection warning.
-    state.startPromise.catch(() => null);
+    // Watching is still sent when this call fails: opening the page has already started the learner's record.
+    state.startPromise = callStartWatching(config.cmid).catch(() => null);
     prefetchStrings('mod_hndvideo', [
-        'activity_completed', 'hidden_not_counted', 'paused_hidden', 'refused_clock', 'refused_invalid',
-        'refused_skip', 'refused_speed', 'refused_untracked', 'skip_blocked', 'speed_warning',
+        'activity_completed', 'hidden_not_counted', 'not_saving', 'paused_hidden', 'refused_clock',
+        'refused_clock_goback', 'refused_invalid', 'refused_skip', 'refused_speed', 'refused_untracked', 'skip_blocked',
+        'speed_warning',
     ]);
 
     const closeActiveSegment = (endMs) => {
@@ -811,7 +821,12 @@ const bindTracking = (media, config, dom, durationReporter) => {
         }
         if (!media.isPaused() && !media.isEnded() && (!document.hidden || media.isPictureInPicture())) {
             const nowMs = media.getCurrentMs();
-            state.activeStartMs = nowMs;
+            const aheadMs = nowMs - state.localFrontierMs;
+            // A busy browser can say late that the video plays, and a move of up to a second ahead is allowed. Where
+            // skipping is not allowed, such a small gap would keep the furthest point where it is and the rest would
+            // be refused. So counting starts at that point. The server's clock still limits how much can count.
+            const closegap = config.noskip && aheadMs > JOIN_GAP_MS && aheadMs <= SERVER_SKIP_TOLERANCE_MS;
+            state.activeStartMs = closegap ? state.localFrontierMs : nowMs;
             state.lastPlayMs = nowMs;
         }
     };
@@ -820,6 +835,28 @@ const bindTracking = (media, config, dom, durationReporter) => {
         state.programmaticSeek = true;
         media.seekMs(targetMs);
         state.lastPlayMs = targetMs;
+    };
+
+    // This notice has its own place on the page, so it stays until a send works, whatever else the page has to say.
+    const noteFailedSend = async() => {
+        state.failedSends += 1;
+        if (state.failedSends < FAILED_SENDS_BEFORE_NOTICE || state.savingNoticeShown) {
+            return;
+        }
+        const text = await getString('not_saving', 'mod_hndvideo');
+        // A send may have worked while the text was loading.
+        if (state.failedSends >= FAILED_SENDS_BEFORE_NOTICE) {
+            state.savingNoticeShown = true;
+            renderMessages(dom.savingNotice, [text]);
+        }
+    };
+
+    const noteSuccessfulSend = () => {
+        state.failedSends = 0;
+        if (state.savingNoticeShown) {
+            state.savingNoticeShown = false;
+            renderMessages(dom.savingNotice, []);
+        }
     };
 
     const flushPending = async() => {
@@ -846,17 +883,22 @@ const bindTracking = (media, config, dom, durationReporter) => {
                 batch.batchno
             );
             state.inflightBatch = null;
+            noteSuccessfulSend();
             state.ranges = response.ranges;
             state.percent = response.percent;
             state.activems = response.activems;
             state.frontierms = response.frontierms;
-            state.localFrontierMs = Math.max(state.localFrontierMs, response.frontierms);
+            // After a refusal only the server's furthest point counts, not how far the video has played on.
+            const refused = response.results.some((result) => !result.accepted && result.reason !== 'duplicate');
+            state.localFrontierMs = refused
+                ? response.frontierms : Math.max(state.localFrontierMs, response.frontierms);
 
             const justCompleted = !state.complete && Boolean(response.complete);
             state.complete = Boolean(response.complete);
 
             await updateProgressUI(dom, state, config.durationms, config.chapters);
-            const messages = await resolveRefusalMessages(response.results, batch.segments, config.maxspeed);
+            const cangoback = Boolean(config.noskip) && computeGaps(state.ranges, config.durationms).length > 0;
+            const messages = await resolveRefusalMessages(response.results, batch.segments, config.maxspeed, cangoback);
             if (justCompleted && messages.length === 0) {
                 messages.push(await getString('activity_completed', 'mod_hndvideo'));
             }
@@ -870,6 +912,7 @@ const bindTracking = (media, config, dom, durationReporter) => {
         } catch {
             // Keep the unanswered batch with its batch number so the next send repeats it first.
             state.sending = false;
+            await noteFailedSend();
         }
     };
 
@@ -888,9 +931,11 @@ const bindTracking = (media, config, dom, durationReporter) => {
     };
 
     const handlePageVisible = async() => {
-        if (config.pausehidden) {
-            if (state.pausedByHidden) {
-                state.pausedByHidden = false;
+        const pausedByHidden = state.pausedByHidden;
+        state.pausedByHidden = false;
+        // With the pause setting on, the learner may still have pressed play while the page was hidden.
+        if (config.pausehidden && !state.playedWhileHidden) {
+            if (pausedByHidden) {
                 renderMessages(dom.messages, [await getString('paused_hidden', 'mod_hndvideo')]);
             }
             return;
@@ -1026,7 +1071,7 @@ const bindTracking = (media, config, dom, durationReporter) => {
             state.sessionStarted = true;
             state.startPromise = callStartWatching(config.cmid);
         }
-        if (document.hidden && !media.isPictureInPicture() && !config.pausehidden) {
+        if (document.hidden && !media.isPictureInPicture() && !media.isPaused()) {
             state.playedWhileHidden = true;
         }
         openActiveSegment();
@@ -1108,6 +1153,17 @@ const bindTracking = (media, config, dom, durationReporter) => {
     });
 
     window.addEventListener('pagehide', sendOnPageHide);
+
+    // On a slow connection the learner can press play before this code runs. That play was not noticed, so counting
+    // starts here. Where skipping is not allowed the video goes back to the furthest counted point, or the rest would
+    // be refused.
+    if (!state.programmaticSeek) {
+        if (config.noskip && media.getCurrentMs() > state.localFrontierMs + SKIP_TOLERANCE_MS) {
+            seekProgrammatically(state.localFrontierMs);
+        } else {
+            openActiveSegment();
+        }
+    }
 
     window.setInterval(() => {
         if (state.activeStartMs !== null && !media.isPaused() && (!document.hidden || media.isPictureInPicture())) {

@@ -76,7 +76,7 @@ final class mod_form_test extends \advanced_testcase {
         ]);
         $this->assertFalse($validated);
         $this->assertSame(
-            get_string('completionpercent_noduration', 'mod_hndvideo'),
+            'The length of this video could not be read, so time spent watching cannot be counted.',
             $errors['completionminutesgroup'] ?? ''
         );
     }
@@ -124,20 +124,18 @@ final class mod_form_test extends \advanced_testcase {
         $this->assertTrue($validated);
         $this->assertEmpty($errors);
 
-        // YouTube with empty length fails when a completion rule is ticked.
+        // YouTube with empty length fails when a completion rule is ticked, and says the length can be typed.
         [$validated, $errors] = $this->submit_form($course, null, [
             'sourcetype' => 'youtube',
             'sourcelink' => 'https://youtu.be/dQw4w9WgXcQ',
             'length' => '',
             'completionpercentenabled' => 1,
             'completionpercent' => '50',
-            'completionminutesenabled' => 0,
+            'completionminutesenabled' => 1,
         ]);
         $this->assertFalse($validated);
-        $this->assertSame(
-            get_string('completionpercent_noduration', 'mod_hndvideo'),
-            $errors['completionpercentgroup'] ?? ''
-        );
+        $this->assertStringContainsString('type the length', $errors['completionpercentgroup'] ?? '');
+        $this->assertStringContainsString('type the length', $errors['completionminutesgroup'] ?? '');
 
         // Invalid length string gives the length error.
         [$validated, $errors] = $this->submit_form($course, null, [
@@ -158,6 +156,16 @@ final class mod_form_test extends \advanced_testcase {
         ]);
         $this->assertFalse($validated);
         $this->assertSame(get_string('sourcelink_invalid_vimeo', 'mod_hndvideo'), $errors['sourcelink'] ?? '');
+
+        // An address from Vimeo's own video settings is refused with an example of the right one.
+        [$validated, $errors] = $this->submit_form($course, null, [
+            'sourcetype' => 'vimeo',
+            'sourcelink' => 'https://vimeo.com/manage/videos/123456789',
+            'length' => '2:05',
+            'completionminutesenabled' => 0,
+        ]);
+        $this->assertFalse($validated);
+        $this->assertStringContainsString('https://vimeo.com/123456789', $errors['sourcelink'] ?? '');
 
         [$validated, $errors] = $this->submit_form($course, null, [
             'sourcetype' => 'vimeo',
@@ -199,8 +207,17 @@ final class mod_form_test extends \advanced_testcase {
             get_coursemodule_from_instance('hndvideo', $yt->id, $course->id, false, MUST_EXIST),
             $course
         );
-        \mod_hndvideo_mod_form::mock_submit([]);
+        // A wrong link was sent, so the form shows it again. The script must still get the saved video and its length.
+        \mod_hndvideo_mod_form::mock_submit(['sourcetype' => 'youtube', 'sourcelink' => 'https://www.youtube.com/channel/abc']);
         $editform = new \mod_hndvideo_mod_form($editdata, $cw->section, $cm, $course);
+        $calls = (new \ReflectionProperty($PAGE->requires, 'amdjscode'))->getValue($PAGE->requires);
+        $calls = array_filter($calls, static fn(string $call): bool => str_contains($call, 'mod_hndvideo/form_length'));
+        $call = stripslashes((string)end($calls));
+        $this->assertStringContainsString('"youtube"', $call);
+        $this->assertStringContainsString('"https://www.youtube.com/watch?v=dQw4w9WgXcQ"', $call);
+        $this->assertStringContainsString('"3:33"', $call);
+        $this->assertStringNotContainsString('channel', $call);
+
         $defaults = (array)$editdata;
         $editform->data_preprocessing($defaults);
         $this->assertSame('https://www.youtube.com/watch?v=dQw4w9WgXcQ', $defaults['sourcelink']);
@@ -351,6 +368,79 @@ final class mod_form_test extends \advanced_testcase {
         ]);
         $this->assertTrue($validated);
         $this->assertArrayNotHasKey('captionfiles', $errors);
+    }
+
+    /**
+     * Saving the settings while the completion rules are locked keeps the rules.
+     */
+    public function test_save_while_completion_locked_keeps_rules(): void {
+        global $COURSE, $DB, $PAGE;
+
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course(['enablecompletion' => 1]);
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $COURSE = $course;
+        $PAGE->set_url('/course/modedit.php');
+        $PAGE->set_course($course);
+
+        $video = $this->getDataGenerator()->create_module('hndvideo', [
+            'course' => $course->id,
+            'sourcetype' => 'youtube',
+            'sourceref' => 'dQw4w9WgXcQ',
+            'durationms' => 213000,
+            'completion' => COMPLETION_TRACKING_AUTOMATIC,
+            'completionpercent' => 60,
+            'completionminutes' => 1,
+        ]);
+
+        // One learner is complete, so Moodle locks the completion settings.
+        $completion = new \completion_info($course);
+        $cminfo = get_fast_modinfo($course)->get_cm($video->cmid);
+        $current = $completion->get_data($cminfo, false, $student->id);
+        $current->completionstate = COMPLETION_COMPLETE;
+        $current->timemodified = \core\di::get(\core\clock::class)->time();
+        $completion->internal_set_data($cminfo, $current);
+        $this->assertSame(1, (int)$completion->count_user_data($cminfo));
+
+        [$cm, $unusedctx, $unusedmodule, $formdata, $cw] = get_moduleinfo_data(
+            get_coursemodule_from_instance('hndvideo', $video->id, $course->id, false, MUST_EXIST),
+            $course
+        );
+        // The browser sends no completion fields while they are locked, only the hidden 'completionunlocked'.
+        \mod_hndvideo_mod_form::mock_submit([
+            'instance' => $video->id,
+            'coursemodule' => $video->cmid,
+            'update' => $video->cmid,
+            'sourcetype' => 'youtube',
+            'name' => 'Only the name changed',
+            'introeditor' => ['text' => '', 'format' => FORMAT_HTML, 'itemid' => file_get_unused_draft_itemid()],
+            'sourcelink' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+            'length' => '3:33',
+            'noskip' => 1,
+            'maxspeed' => 150,
+            'resume' => 1,
+            'pausehidden' => 1,
+            'visible' => 1,
+            'cmidnumber' => '',
+            'completionunlocked' => 0,
+            'availabilityconditionsjson' => '',
+        ]);
+        $mform = new \mod_hndvideo_mod_form($formdata, $cw->section, $cm, $course);
+        $mform->set_data($formdata);
+        $submitted = $mform->get_data();
+        $this->assertNotNull($submitted);
+        $this->assertObjectNotHasProperty('completionpercent', $submitted);
+
+        $submitted->instance = $video->id;
+        $submitted->coursemodule = $video->cmid;
+        hndvideo_update_instance($submitted, $mform);
+
+        $row = $DB->get_record('hndvideo', ['id' => $video->id], '*', MUST_EXIST);
+        $this->assertSame('Only the name changed', $row->name);
+        $this->assertSame(60, (int)$row->completionpercent);
+        $this->assertSame(1, (int)$row->completionminutes);
     }
 
     /**

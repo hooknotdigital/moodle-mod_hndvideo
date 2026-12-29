@@ -132,6 +132,10 @@ class player implements renderable, templatable {
         $activeminutes = (int)floor($activems / 60000);
         $frontierms = $this->progress ? (int)$this->progress->frontierms : 0;
         $lastpositionms = $this->progress ? (int)$this->progress->lastpositionms : 0;
+        if (!empty($this->hndvideo->noskip)) {
+            // Nothing watched past the furthest counted point would count, so never start beyond it.
+            $lastpositionms = min($lastpositionms, $frontierms);
+        }
         $completionpercent = (int)$this->hndvideo->completionpercent;
         $completionminutes = (int)($this->hndvideo->completionminutes ?? 0);
 

@@ -230,6 +230,8 @@ export const create = async(embed, media, options) => {
     const seek = document.createElement('input');
     seek.type = 'range';
     seek.className = 'mod-hndvideo-seek';
+    // Left to right in every language, like the progress bar under the video.
+    seek.dir = 'ltr';
     seek.min = '0';
     seek.max = '0';
     seek.step = '1';

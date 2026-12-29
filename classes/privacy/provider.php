@@ -156,6 +156,8 @@ class provider implements
                        hp.frontierms,
                        hp.lastpositionms,
                        hp.timelastreport,
+                       hp.lastpagetoken,
+                       hp.lastbatchno,
                        hp.timecreated,
                        hp.timemodified
                   FROM {context} ctx
@@ -185,6 +187,8 @@ class provider implements
                 'frontierms' => (int)$record->frontierms,
                 'lastpositionms' => (int)$record->lastpositionms,
                 'timelastreport' => $record->timelastreport ? transform::datetime((int)$record->timelastreport) : '',
+                'lastpagetoken' => $record->lastpagetoken,
+                'lastbatchno' => (int)$record->lastbatchno,
                 'timecreated' => $record->timecreated ? transform::datetime((int)$record->timecreated) : '',
                 'timemodified' => $record->timemodified ? transform::datetime((int)$record->timemodified) : '',
             ];

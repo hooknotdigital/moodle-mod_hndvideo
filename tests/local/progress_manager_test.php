@@ -61,9 +61,63 @@ final class progress_manager_test extends \advanced_testcase {
         $this->assertSame('[]', $row->ranges);
         $this->assertSame(0, (int)$row->watchedms);
 
+        // The player's own call can come well after the page was opened. The time keeps running from the page.
         $clock->bump(15);
         $second = start_watching::execute((int)$video->cmid);
-        $this->assertSame($clock->time(), $second['timelastreport']);
+        $this->assertSame($first['timelastreport'], $second['timelastreport']);
+
+        // A later visit starts the time again.
+        $clock->bump(progress_manager::START_KEEP_SEC);
+        $third = start_watching::execute((int)$video->cmid);
+        $this->assertSame($clock->time(), $third['timelastreport']);
+    }
+
+    /**
+     * A start call that reaches the server while the learner is already watching does not take that time away.
+     */
+    public function test_late_start_call_keeps_the_time_since_the_page_was_opened(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $clock = $this->mock_clock_with_frozen();
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $video = $this->getDataGenerator()->create_module('hndvideo', [
+            'course' => $course->id,
+            'durationms' => 60000,
+            'noskip' => 1,
+        ]);
+        $cm = get_coursemodule_from_instance('hndvideo', $video->id, $course->id, false, MUST_EXIST);
+        $this->setUser($student);
+
+        // The same on the first visit and on one a day later.
+        foreach ([0, 10000] as $visit => $startms) {
+            $clock->bump(DAYSECS);
+            hndvideo_view($video, $course, $cm, \context_module::instance($cm->id));
+            $clock->bump(8);
+            start_watching::execute((int)$video->cmid);
+            $clock->bump(2);
+            $res = report_watched::execute(
+                (int)$video->cmid,
+                [['startms' => $startms, 'endms' => $startms + 10000, 'rate' => 100]],
+                $startms + 10000,
+                'page' . $visit,
+                1
+            );
+            $this->assertTrue($res['results'][0]['accepted']);
+            $this->assertSame($startms + 10000, $res['frontierms']);
+
+            // The time was used, so the same seconds cannot be claimed again from another page.
+            $res = report_watched::execute(
+                (int)$video->cmid,
+                [['startms' => $startms + 10000, 'endms' => $startms + 20000, 'rate' => 100]],
+                $startms + 20000,
+                'other' . $visit,
+                1
+            );
+            $this->assertSame('clock', $res['results'][0]['reason']);
+        }
+        $this->assertSame(1, $DB->count_records('hndvideo_progress', ['hndvideoid' => $video->id]));
     }
 
     /**
@@ -725,5 +779,180 @@ final class progress_manager_test extends \advanced_testcase {
         ], '*', MUST_EXIST);
         $expected = array_merge(array_fill(0, 20, 1), array_fill(20, 80, 0));
         $this->assertSame($expected, play_counts::parse($row->playcounts));
+    }
+
+    /**
+     * Create a learner on a video at the default settings, with the session just started.
+     *
+     * @param int $maxspeed Highest speed that counts, as a percentage.
+     * @param int $durationms Length of the video in milliseconds, 10 minutes unless given.
+     * @return \stdClass Activity record with its cmid.
+     */
+    private function start_long_video(int $maxspeed = 150, int $durationms = 600000): \stdClass {
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $video = $this->getDataGenerator()->create_module('hndvideo', [
+            'course' => $course->id,
+            'durationms' => $durationms,
+            'noskip' => 1,
+            'maxspeed' => $maxspeed,
+        ]);
+        $this->setUser($student);
+        start_watching::execute((int)$video->cmid);
+        return $video;
+    }
+
+    /**
+     * A report that never arrived is sent again with the next one, and both count.
+     */
+    public function test_lost_report_does_not_stop_counting(): void {
+        $this->resetAfterTest();
+        $clock = $this->mock_clock_with_frozen();
+        $cmid = (int)$this->start_long_video()->cmid;
+
+        $clock->bump(10);
+        report_watched::execute($cmid, [['startms' => 0, 'endms' => 10000, 'rate' => 100]], 10000, 'pagea', 1);
+
+        // The report due after 20 seconds is lost. After 30 seconds it goes out again, and the next part follows at once.
+        $clock->bump(20);
+        $late = report_watched::execute($cmid, [['startms' => 10000, 'endms' => 20000, 'rate' => 100]], 30000, 'pagea', 2);
+        $this->assertTrue($late['results'][0]['accepted']);
+        $next = report_watched::execute($cmid, [['startms' => 20000, 'endms' => 30000, 'rate' => 100]], 30000, 'pagea', 3);
+        $this->assertSame('', $next['results'][0]['reason']);
+        $this->assertSame(30000, $next['frontierms']);
+
+        // All 30 seconds are used now, so nothing more fits without more time passing.
+        $toomuch = report_watched::execute($cmid, [['startms' => 30000, 'endms' => 40000, 'rate' => 100]], 40000, 'pagea', 4);
+        $this->assertSame('clock', $toomuch['results'][0]['reason']);
+    }
+
+    /**
+     * One report that arrives late does not make the next one, sent on time, look too fast.
+     *
+     * @dataProvider late_report_provider
+     * @param int $rate Playing speed as a percentage.
+     * @param int $lateby Seconds the second report is late.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('late_report_provider')]
+    public function test_late_report_does_not_stop_counting(int $rate, int $lateby): void {
+        $this->resetAfterTest();
+        $clock = $this->mock_clock_with_frozen();
+        $cmid = (int)$this->start_long_video(200)->cmid;
+
+        // Ten seconds of playing cover this much of the video.
+        $partms = $rate * 100;
+        foreach ([10, 10 + $lateby, 10 - $lateby] as $index => $seconds) {
+            $clock->bump($seconds);
+            $res = report_watched::execute($cmid, [
+                ['startms' => $index * $partms, 'endms' => ($index + 1) * $partms, 'rate' => $rate],
+            ], ($index + 1) * $partms, 'pagea', $index + 1);
+            $this->assertSame('', $res['results'][0]['reason']);
+        }
+        $this->assertSame(3 * $partms, $res['frontierms']);
+    }
+
+    /**
+     * Speeds and delays for the late report test.
+     *
+     * @return array
+     */
+    public static function late_report_provider(): array {
+        return [
+            'Normal speed, 3 seconds late' => [100, 3],
+            'Double speed, 2 seconds late' => [200, 2],
+        ];
+    }
+
+    /**
+     * Everything the player can keep while the connection is down counts when the connection is back.
+     */
+    public function test_longest_queue_after_an_outage_counts(): void {
+        $this->resetAfterTest();
+        $clock = $this->mock_clock_with_frozen();
+        $cmid = (int)$this->start_long_video(150, 2400000)->cmid;
+
+        // The part whose sending failed first is repeated alone. The 200 parts of 10 seconds kept
+        // after it follow in groups of 20, all in the same second: 1 + 200 parts = 2010 seconds.
+        $groups = [1];
+        for ($i = 0; $i < 10; $i++) {
+            $groups[] = 20;
+        }
+        $clock->bump(2010);
+        $partno = 0;
+        foreach ($groups as $index => $count) {
+            $segments = [];
+            for ($i = 0; $i < $count; $i++) {
+                $segments[] = ['startms' => $partno * 10000, 'endms' => ($partno + 1) * 10000, 'rate' => 100];
+                $partno++;
+            }
+            $res = report_watched::execute($cmid, $segments, 2010000, 'pagea', $index + 1);
+            $this->assertSame([''], array_values(array_unique(array_column($res['results'], 'reason'))));
+        }
+
+        $this->assertSame(201, $partno);
+        $this->assertSame(2010000, $res['frontierms']);
+        $this->assertSame(2010000, $res['activems']);
+    }
+
+    /**
+     * Two pages that play at once cannot both use the time that passed before, so it counts once.
+     */
+    public function test_unused_time_is_not_shared_between_pages(): void {
+        $this->resetAfterTest();
+        $clock = $this->mock_clock_with_frozen();
+        $cmid = (int)$this->start_long_video()->cmid;
+
+        // Both pages are open and paused for 10 minutes. Then both play, and the second reports 3 seconds after the first.
+        $clock->bump(600);
+        $reasons = [];
+        for ($i = 0; $i < 3; $i++) {
+            $segment = ['startms' => $i * 10000, 'endms' => ($i + 1) * 10000, 'rate' => 100];
+            $clock->bump($i === 0 ? 10 : 7);
+            $first = report_watched::execute($cmid, [$segment], $segment['endms'], 'pagea', $i + 1);
+            $clock->bump(3);
+            $second = report_watched::execute($cmid, [$segment], $segment['endms'], 'pageb', $i + 1);
+            $reasons[] = $first['results'][0]['reason'];
+            $reasons[] = $second['results'][0]['reason'];
+        }
+
+        // Only 3 or 7 seconds passed between one page's report and the other's, too little for 10 seconds of video.
+        $this->assertSame(['', 'clock', 'clock', 'clock', 'skip', 'skip'], $reasons);
+        $this->assertSame(10000, $second['activems']);
+    }
+
+    /**
+     * A page that was open before may go on after another page reported, with the time since that report.
+     */
+    public function test_page_goes_on_after_another_page(): void {
+        $this->resetAfterTest();
+        $clock = $this->mock_clock_with_frozen();
+        $cmid = (int)$this->start_long_video()->cmid;
+
+        foreach (['pagea', 'pageb', 'pagea'] as $index => $page) {
+            $clock->bump(10);
+            $res = report_watched::execute($cmid, [
+                ['startms' => $index * 10000, 'endms' => ($index + 1) * 10000, 'rate' => 100],
+            ], ($index + 1) * 10000, $page, $index + 1);
+            $this->assertSame('', $res['results'][0]['reason']);
+        }
+        $this->assertSame(30000, $res['activems']);
+    }
+
+    /**
+     * Time that passed without watching is kept only up to a limit.
+     */
+    public function test_unused_time_is_limited(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $clock = $this->mock_clock_with_frozen();
+        $video = $this->start_long_video();
+
+        $clock->bump(5000);
+        report_watched::execute((int)$video->cmid, [['startms' => 0, 'endms' => 10000, 'rate' => 100]], 10000, 'pagea', 1);
+
+        $row = $DB->get_record('hndvideo_progress', ['hndvideoid' => $video->id], '*', MUST_EXIST);
+        $this->assertSame($clock->time() - progress_manager::MAX_UNUSED_SEC, (int)$row->timelastreport);
+        // The report shows when the learner was last active from this field.
+        $this->assertSame($clock->time(), (int)$row->timemodified);
     }
 }

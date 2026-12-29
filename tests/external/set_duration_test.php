@@ -153,4 +153,59 @@ final class set_duration_test extends \advanced_testcase {
         $this->assertSame(125000, get_fast_modinfo($course)->get_cm($video->cmid)->customdata['durationms']);
         $this->assertStringContainsString('2:05 video', get_fast_modinfo($course)->get_cm($video->cmid)->afterlink);
     }
+
+    /**
+     * A stored length just past the real end is corrected, so that the whole video can reach 100%.
+     */
+    public function test_length_slightly_too_long_is_corrected(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $clock = $this->mock_clock_with_frozen();
+        $course = $this->getDataGenerator()->create_course(['enablecompletion' => 1]);
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        // The teacher typed 1:00 and the video is 59.2 seconds long.
+        $video = $this->getDataGenerator()->create_module('hndvideo', [
+            'course' => $course->id,
+            'sourcetype' => 'youtube',
+            'sourceref' => 'dQw4w9WgXcQ',
+            'durationms' => 60000,
+            'completion' => COMPLETION_TRACKING_AUTOMATIC,
+            'completionpercent' => 100,
+        ]);
+
+        $this->setUser($student);
+        \mod_hndvideo\external\start_watching::execute((int)$video->cmid);
+        $clock->bump(60);
+        $res = \mod_hndvideo\external\report_watched::execute((int)$video->cmid, [
+            ['startms' => 0, 'endms' => 59200, 'rate' => 100],
+        ], 59200);
+        // 59200 of 60000 is 98.67%, rounded down.
+        $this->assertSame(98, $res['percent']);
+        $this->assertFalse($res['complete']);
+
+        $this->setUser($teacher);
+        $changed = set_duration::execute((int)$video->cmid, 59200);
+        $this->assertTrue($changed['changed']);
+        $this->assertSame(59200, $changed['durationms']);
+
+        // The learner's saved percentage follows the corrected length.
+        $this->assertSame(100, (int)$DB->get_field('hndvideo_progress', 'percent', [
+            'hndvideoid' => $video->id,
+            'userid' => $student->id,
+        ]));
+
+        // Half a second or less too long is left alone.
+        $this->assertFalse(set_duration::execute((int)$video->cmid, 58700)['changed']);
+
+        // Completion follows with the learner's next report, even when it holds nothing new.
+        $this->setUser($student);
+        $clock->bump(5);
+        $res = \mod_hndvideo\external\report_watched::execute((int)$video->cmid, [
+            ['startms' => 0, 'endms' => 5000, 'rate' => 100],
+        ], 5000);
+        $this->assertSame(100, $res['percent']);
+        $this->assertTrue($res['complete']);
+    }
 }

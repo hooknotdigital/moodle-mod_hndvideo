@@ -35,7 +35,7 @@ class set_duration extends external_api {
     /** @var int Maximum accepted duration in milliseconds (24 hours). */
     public const MAX_DURATION_MS = 86400000;
 
-    /** @var int Tolerance in milliseconds before an existing duration is corrected. */
+    /** @var int Tolerance in milliseconds before a stored duration that is too short is corrected. */
     public const DIFF_TOLERANCE_MS = 1000;
 
     /**
@@ -85,7 +85,11 @@ class set_duration extends external_api {
         }
 
         $stored = (int)$hndvideo->durationms;
-        $changed = ($stored === 0) || (abs($stored - $newduration) > self::DIFF_TOLERANCE_MS);
+        // Time past the real end can never be watched. A stored length that is too long by more than the gap
+        // the watched ranges ignore would stop every learner at 99%.
+        $changed = ($stored === 0)
+            || ($newduration - $stored > self::DIFF_TOLERANCE_MS)
+            || ($stored - $newduration > \mod_hndvideo\local\range_set::JOIN_GAP_MS);
 
         if ($changed) {
             $now = \core\di::get(\core\clock::class)->time();
@@ -95,6 +99,7 @@ class set_duration extends external_api {
                 'timemodified' => $now,
             ]);
             $stored = $newduration;
+            \mod_hndvideo\local\progress_manager::recalculate_totals((int)$hndvideo->id, $newduration);
             // The course page shows the length from the cached course information.
             \course_modinfo::purge_course_module_cache($cm->course, $cm->id);
             rebuild_course_cache($cm->course, false, true);

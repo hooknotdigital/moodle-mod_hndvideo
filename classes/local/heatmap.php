@@ -76,11 +76,7 @@ class heatmap {
         $this->inprogressparts = array_fill(0, play_counts::PARTS, 0);
 
         $report = new learner_report($hndvideo, $cm, $context, $groupid, learner_report::STATUS_ALL, '');
-        [$fields, $from, $where, $params] = $report->get_sql();
-
-        $sql = "SELECT {$fields}, hp.ranges, hp.playcounts
-                  FROM {$from}
-                 WHERE {$where}";
+        [$sql, $params] = $report->get_watching_sql();
 
         $rs = $DB->get_recordset_sql($sql, $params);
         try {

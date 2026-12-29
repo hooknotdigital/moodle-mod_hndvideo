@@ -49,6 +49,10 @@ final class provider_test extends provider_testcase {
         $this->assertSame('youtube', $items[1]->get_name());
         $this->assertSame('vimeo', $items[2]->get_name());
         $this->assertArrayHasKey('ipaddress', $items[1]->get_privacy_fields());
+        $youtubetext = get_string($items[1]->get_summary(), 'mod_hndvideo');
+        foreach (['www.youtube-nocookie.com', 'www.youtube.com', 'i.ytimg.com'] as $host) {
+            $this->assertStringContainsString($host, $youtubetext);
+        }
         $privacyfields = $items[0]->get_privacy_fields();
         $this->assertArrayHasKey('playcounts', $privacyfields);
         $this->assertArrayHasKey('activems', $privacyfields);
@@ -103,6 +107,11 @@ final class provider_test extends provider_testcase {
         $this->assertSame(4000, $exported->progress->activems);
         $expectedplaycounts = array_merge(array_fill(0, 33, 1), array_fill(33, 67, 0));
         $this->assertSame($expectedplaycounts, $exported->progress->playcounts);
+        // Every stored field that the metadata declares is in the export; the user is the person asking.
+        $declared = provider::get_metadata(new collection('mod_hndvideo'))->get_collection()[0]->get_privacy_fields();
+        foreach (array_diff(array_keys($declared), ['userid']) as $field) {
+            $this->assertObjectHasProperty($field, $exported->progress);
+        }
 
         // Delete data for student1 only.
         provider::delete_data_for_user($approvedlist);

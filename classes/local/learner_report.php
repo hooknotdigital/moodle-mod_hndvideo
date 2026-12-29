@@ -163,10 +163,29 @@ class learner_report {
                    COALESCE(hp.percent, 0) AS watchedpercent,
                    COALESCE(hp.activems, 0) AS timewatched,
                    COALESCE(hp.lastpositionms, 0) AS lastpositionms,
-                   COALESCE(hp.timelastreport, 0) AS lastactive,
+                   COALESCE(hp.timemodified, 0) AS lastactive,
                    {$statusselectsql} AS status";
 
         return [$fields, $from, $where, $params];
+    }
+
+    /**
+     * Return SQL for the watching data of every learner in the group who has started, without their names.
+     *
+     * Status filter and name search are ignored.
+     *
+     * @return array Numerically indexed [sql, params].
+     */
+    public function get_watching_sql(): array {
+        $qp = self::next_query_prefix();
+        [$from, $where, $params] = $this->build_base_sql($qp);
+        [$statussql, $statusparams] = $this->build_status_expression($qp . 'wat_');
+
+        $sql = "SELECT u.id, hp.watchedms, hp.lastpositionms, hp.ranges, hp.playcounts, {$statussql} AS status
+                  FROM {$from}
+                 WHERE {$where} AND hp.watchedms > 0";
+
+        return [$sql, array_merge($params, $statusparams)];
     }
 
     /**

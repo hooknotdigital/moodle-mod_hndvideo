@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.9.3 (2026-12-28)
+
+* Saving an activity's settings while its completion settings are locked no longer removes the
+  "Watched at least" and "Spent at least" rules. Before, any such save set both to none. **Please
+  check your existing activities**: one that has automatic completion but neither rule may have lost
+  it this way. Choose **Unlock completion settings**, set the rule again and save.
+* One late or lost request no longer stops the rest of the video from counting. Time not used by one
+  report stays available for the next ones from the same page, up to 33 minutes, which is as much as
+  the page keeps while the connection is down.
+* Where skipping ahead is not allowed, the message about a part that did not count now says how to go
+  back to where counting stopped, and the learner can no longer move ahead of that point.
+* Where skipping ahead is not allowed, the video no longer resumes past the furthest point that
+  counted.
+* If the first request of a visit fails or is slow, watching is still saved. If saving keeps failing, the
+  learner now sees a message, which stays until saving works again.
+* Pressing play before the page has finished loading no longer leaves the video uncounted. Where
+  skipping ahead is not allowed, the video goes back to the furthest point that counted.
+* Where skipping ahead is not allowed, a move of less than a second ahead, or a browser that is slow to
+  start the video, no longer leaves the rest of the video uncounted.
+* Pressing play while the page is hidden, for example on the lock screen, no longer leaves the rest
+  of the video uncounted. The learner is told that the hidden part did not count.
+* When the length of the video changes, the saved percentages are worked out again for the new
+  length. Completion that Moodle has already recorded stays as it is until the completion settings
+  are unlocked. A learner who now meets the rule becomes complete the next time they play part of the
+  video.
+* Changing the video link in the settings now takes out the length of the old video at once and looks
+  up the length of the new one. The length is also looked up when the form opens with a link and no
+  length.
+* The help of the video file and the video link now says that parts watched in the old video go on
+  counting when you replace the video.
+* A saved length that is more than half a second too long is now corrected when a teacher opens the
+  activity. Before, learners could stop at 99%.
+* The chart in the report reads only the learners who have started, and only the data it needs.
+* The position slider for YouTube videos now runs from left to right on right-to-left pages, like
+  the progress bar.
+* Clearer messages when the length is missing, when a Vimeo link is not accepted and when a video
+  cannot be loaded. The activity chooser now names YouTube, Vimeo and direct links.
+* The privacy information names every YouTube address the learner's browser uses, and the data export
+  includes the last page token and batch number.
+
 ## 0.9.2 (2026-12-16)
 
 * YouTube videos now play with the activity's own controls, the same on every site: play and

@@ -651,4 +651,148 @@ final class lib_test extends \advanced_testcase {
             false
         );
     }
+
+    /**
+     * An update without the completion rules, as sent while they are locked, keeps the saved ones.
+     */
+    public function test_update_without_rules_keeps_them(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $course = $this->getDataGenerator()->create_course(['enablecompletion' => 1]);
+        $video = $this->getDataGenerator()->create_module('hndvideo', [
+            'course' => $course->id,
+            'completion' => COMPLETION_TRACKING_AUTOMATIC,
+            'completionpercent' => 60,
+            'completionminutes' => 2,
+        ]);
+
+        $data = (object)['instance' => $video->id, 'coursemodule' => $video->cmid, 'name' => 'New name'];
+        $this->assertTrue(hndvideo_update_instance($data));
+        $row = $DB->get_record('hndvideo', ['id' => $video->id], '*', MUST_EXIST);
+        $this->assertSame('New name', $row->name);
+        $this->assertSame(60, (int)$row->completionpercent);
+        $this->assertSame(2, (int)$row->completionminutes);
+
+        // A rule that is sent as 0 is still switched off.
+        $data = (object)[
+            'instance' => $video->id,
+            'coursemodule' => $video->cmid,
+            'name' => 'New name',
+            'completionpercent' => 0,
+            'completionminutes' => 3,
+        ];
+        hndvideo_update_instance($data);
+        $row = $DB->get_record('hndvideo', ['id' => $video->id], '*', MUST_EXIST);
+        $this->assertSame(0, (int)$row->completionpercent);
+        $this->assertSame(3, (int)$row->completionminutes);
+    }
+
+    /**
+     * A longer video brings the saved percentage down, and the watched ranges stay.
+     */
+    public function test_update_with_other_length_recalculates_percent(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $clock = $this->mock_clock_with_frozen();
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $video = $this->getDataGenerator()->create_module('hndvideo', [
+            'course' => $course->id,
+            'sourcetype' => 'youtube',
+            'sourceref' => 'dQw4w9WgXcQ',
+            'durationms' => 60000,
+        ]);
+
+        $this->setUser($student);
+        start_watching::execute((int)$video->cmid);
+        $clock->bump(60);
+        $res = report_watched::execute((int)$video->cmid, [['startms' => 0, 'endms' => 60000, 'rate' => 100]], 60000);
+        $this->assertSame(100, $res['percent']);
+
+        $data = [
+            'instance' => $video->id,
+            'coursemodule' => $video->cmid,
+            'name' => $video->name,
+            'sourcetype' => 'youtube',
+            'sourcelink' => 'https://youtu.be/abcdefghijk',
+        ];
+        hndvideo_update_instance((object)($data + ['length' => '10:00']));
+        $row = $DB->get_record('hndvideo_progress', ['hndvideoid' => $video->id], '*', MUST_EXIST);
+        // 60 of 600 seconds.
+        $this->assertSame(10, (int)$row->percent);
+        $this->assertSame(60000, (int)$row->watchedms);
+        $this->assertSame('[[0,60000]]', $row->ranges);
+
+        // In a shorter video only the part inside it counts.
+        hndvideo_update_instance((object)($data + ['length' => '0:30']));
+        $row = $DB->get_record('hndvideo_progress', ['hndvideoid' => $video->id], '*', MUST_EXIST);
+        $this->assertSame(100, (int)$row->percent);
+        $this->assertSame(30000, (int)$row->watchedms);
+        $this->assertSame(30000, (int)$row->frontierms);
+    }
+
+    /**
+     * Opening the activity starts a learner's record, so watching counts even if the player's start call fails.
+     */
+    public function test_view_starts_the_record(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $clock = $this->mock_clock_with_frozen();
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $video = $this->getDataGenerator()->create_module('hndvideo', [
+            'course' => $course->id,
+            'durationms' => 12000,
+        ]);
+        $cm = get_coursemodule_from_instance('hndvideo', $video->id, $course->id, false, MUST_EXIST);
+        $context = \context_module::instance($cm->id);
+        $conditions = ['hndvideoid' => $video->id, 'userid' => $student->id];
+
+        $this->setUser($student);
+        hndvideo_view($video, $course, $cm, $context);
+        $started = $clock->time();
+        $this->assertSame($started, (int)$DB->get_field('hndvideo_progress', 'timelastreport', $conditions));
+
+        // No call to start_watching here.
+        $clock->bump(10);
+        $res = report_watched::execute((int)$video->cmid, [['startms' => 0, 'endms' => 10000, 'rate' => 100]], 10000);
+        $this->assertTrue($res['results'][0]['accepted']);
+        $this->assertSame(10000, $res['watchedms']);
+
+        // Opening it again straight away leaves the record alone; a later visit starts the time again and
+        // keeps what was watched. Guests never get a record.
+        $row = $DB->get_record('hndvideo_progress', $conditions, '*', MUST_EXIST);
+        $clock->bump(30);
+        hndvideo_view($video, $course, $cm, $context);
+        $this->assertEquals($row, $DB->get_record('hndvideo_progress', $conditions, '*', MUST_EXIST));
+        $clock->bump(HOURSECS);
+        hndvideo_view($video, $course, $cm, $context);
+        $row->timelastreport = $row->timemodified = $clock->time();
+        $this->assertEquals($row, $DB->get_record('hndvideo_progress', $conditions, '*', MUST_EXIST));
+        $this->setGuestUser();
+        hndvideo_view($video, $course, $cm, $context);
+        $this->assertSame(1, $DB->count_records('hndvideo_progress', ['hndvideoid' => $video->id]));
+    }
+
+    /**
+     * The activity chooser names every kind of video the activity takes.
+     */
+    public function test_chooser_text_names_links(): void {
+        $help = get_string('modulename_help', 'mod_hndvideo');
+        foreach (['upload', 'YouTube', 'Vimeo', 'link'] as $word) {
+            $this->assertStringContainsString($word, $help);
+        }
+    }
+
+    /**
+     * The help of both video fields says what happens to progress when the video is replaced.
+     */
+    public function test_help_says_progress_stays_when_video_is_replaced(): void {
+        foreach (['videofile_help', 'sourcelink_help'] as $key) {
+            $this->assertStringContainsString('in the old video go on counting', get_string($key, 'mod_hndvideo'));
+        }
+    }
 }

@@ -9,7 +9,9 @@ time spent watching.
 
 * **Upload a video file**: `.mp4` and `.webm` files uploaded to Moodle and served with HTTP
   byte-range seeking support. The video length is read on the server in pure PHP (`moov`/`mvhd`
-  for MP4 and EBML `Segment`/`Info` for WebM) without external tools.
+  for MP4 and EBML `Segment`/`Info` for WebM) without external tools. The largest file a teacher can
+  upload is set by the site and the course, not by this plugin. Other formats, such as `.mov` from
+  an iPhone, need to be saved as MP4 first.
 * **YouTube**: embeds videos from `youtube-nocookie.com` using the YouTube IFrame Player API.
   Public and unlisted videos both work, as long as the owner allows embedding (in YouTube
   Studio: the video's Details, Show more, Allow embedding). If a video cannot play on other
@@ -30,10 +32,10 @@ teacher opens the activity page, or it can be typed directly into the form.
 A YouTube or Vimeo video plays in the learner's browser straight from that service, as any embedded
 video does. The service receives the learner's IP address and browser details. Moodle sends it no
 names, grades or other user data. For a YouTube video the learner's browser also asks youtube.com
-for the video's width and height, without cookies, so the picture fits the player. The activity
-page shows a line under the player linking to the YouTube Terms of Service and the Google Privacy
-Policy, or to the Vimeo Privacy Policy, and the plugin declares both services in Moodle's privacy
-registry.
+for the video's width and height, without cookies, so the picture fits the player. It loads the
+player script from www.youtube.com and the still picture from i.ytimg.com. The activity page shows a
+line under the player linking to the YouTube Terms of Service and the Google Privacy Policy, or to
+the Vimeo Privacy Policy, and the plugin declares both services in Moodle's privacy registry.
 
 Mention YouTube and Vimeo in your site's own privacy policy if your teachers use them. For
 training where you need full control over the video and its availability, upload the file or
@@ -110,6 +112,8 @@ and deletion requests, and in course backups that include user data.
   * **Video length changes**: If the stored video length is corrected later, the 100 parts and
     their timestamps shift to match the new length, while existing play counts remain in the
     hundredth-part slots recorded earlier.
+  * **Replaced videos**: If you replace the video, the parts that learners watched in the old video
+    go on counting. To start a learner from zero, reset their progress in the report.
 * **By chapter**: When the activity has chapters, the video length is known, and at least one
   learner in the selected group has started watching, a "By chapter" table below the heatmap
   shows each chapter's start time and title alongside how many started learners have watched
@@ -183,6 +187,8 @@ from. It discourages copying; it cannot stop it.
 
 * Moodle 4.5 to 5.3 (`2024100700`)
 * PHP 8.1 or later
+* A web browser for watching. The Moodle app cannot play this activity itself, so learners who use
+  the app open it in their browser.
 
 ## Installation
 

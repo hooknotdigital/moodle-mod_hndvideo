@@ -40,6 +40,15 @@ class progress_manager {
     public const CLOCK_TOLERANCE_MS = 2000;
 
     /**
+     * @var int Most seconds not used by one report that are kept for the next reports of the same page.
+     * The player keeps up to 200 parts of 10 seconds to send later (MAX_PENDING in amd/src/player.js).
+     */
+    public const MAX_UNUSED_SEC = 2000;
+
+    /** @var int Seconds after a start or report in which another start leaves the time as it is. */
+    public const START_KEEP_SEC = 60;
+
+    /**
      * Fetch a learner's existing progress record, or null if none exists.
      *
      * @param int $hndvideoid Activity instance ID.
@@ -57,6 +66,9 @@ class progress_manager {
 
     /**
      * Start or resume a watching session for a learner and record timelastreport.
+     *
+     * Opening the page starts the session and the player's own call follows. On a slow server that call arrives when
+     * the learner is already watching; moving the time on then would make the first part look too fast.
      *
      * @param \stdClass $hndvideo Activity instance record.
      * @param int $userid User ID.
@@ -79,6 +91,9 @@ class progress_manager {
             ]);
 
             if ($record) {
+                if ((int)$record->timelastreport > 0 && $now - (int)$record->timemodified <= self::START_KEEP_SEC) {
+                    return $record;
+                }
                 $record->timelastreport = $now;
                 $record->timemodified = $now;
                 $DB->update_record('hndvideo_progress', $record);
@@ -208,7 +223,14 @@ class progress_manager {
                     ];
                 }
 
-                $elapsedsec = ($record->timelastreport > 0) ? max(0, $now - (int)$record->timelastreport) : 0;
+                // Only the page that sent the last report may use the time that report left over. For any other
+                // page the time runs from the last report or start, or two pages could use the same time twice.
+                $samepage = ($pagetoken !== '' && $record->lastpagetoken === $pagetoken);
+                $lastreport = $now;
+                if ((int)$record->timelastreport > 0) {
+                    $lastreport = min($now, (int)($samepage ? $record->timelastreport : $record->timemodified));
+                }
+                $elapsedsec = $now - $lastreport;
                 $maxspeed = max(1, (int)$hndvideo->maxspeed);
                 $maxbudgetms = ($elapsedsec * 10 * $maxspeed) + self::CLOCK_TOLERANCE_MS;
                 $maxactivebudgetms = ($elapsedsec * 1000) + self::CLOCK_TOLERANCE_MS;
@@ -237,15 +259,8 @@ class progress_manager {
                     $results[] = $outcome;
                 }
 
-                $watchedms = min($rangeset->get_total_ms(), $durationms);
-                $percent = min(100, (int)floor(($watchedms * 100) / $durationms));
-                // With no part left to watch the video is fully watched, even if a few milliseconds at the very
-                // start or end were never played.
-                if ($rangeset->get_gaps($durationms) === []) {
-                    $percent = 100;
-                }
+                [$watchedms, $percent, $frontierms] = self::get_totals($rangeset, $durationms);
                 $activems = (int)$record->activems + $usedactivems;
-                $frontierms = min($rangeset->get_frontier_ms(), $durationms);
                 $clampedpos = max(0, min($positionms, $durationms));
 
                 $record->ranges = $rangeset->to_json();
@@ -257,7 +272,12 @@ class progress_manager {
                 $record->activems = $activems;
                 $record->frontierms = $frontierms;
                 $record->lastpositionms = $clampedpos;
-                $record->timelastreport = $now;
+                // Time this report did not use stays available for the next one from the same page. Otherwise one late
+                // or lost request makes the parts sent right after it look faster than they could have been watched.
+                $record->timelastreport = max(
+                    $now - self::MAX_UNUSED_SEC,
+                    min($now, $lastreport + (int)round($usedactivems / 1000))
+                );
                 if ($pagetoken !== '') {
                     $record->lastpagetoken = $pagetoken;
                     $record->lastbatchno = $batchno;
@@ -304,6 +324,66 @@ class progress_manager {
             'frontierms' => $frontierms,
             'complete' => $complete,
         ];
+    }
+
+    /**
+     * Work out the watched time, percentage and furthest continuous point for a video of the given length.
+     *
+     * @param range_set $rangeset Watched ranges.
+     * @param int $durationms Video length in milliseconds, above 0.
+     * @return array Numerically indexed [watchedms, percent, frontierms].
+     */
+    private static function get_totals(range_set $rangeset, int $durationms): array {
+        $watchedms = $rangeset->covered_ms(0, $durationms);
+        $percent = min(100, (int)floor(($watchedms * 100) / $durationms));
+        // With no part left to watch the video is fully watched, even if a few milliseconds at the very
+        // start or end were never played.
+        if ($rangeset->get_gaps($durationms) === []) {
+            $percent = 100;
+        }
+        return [$watchedms, $percent, min($rangeset->get_frontier_ms(), $durationms)];
+    }
+
+    /**
+     * Work out every learner's saved totals again after the length of the video has changed.
+     *
+     * The watched ranges stay as they are. Completion is not changed here: Moodle works it out again when a
+     * teacher unlocks the completion settings, and otherwise the learner's next report does so.
+     *
+     * @param int $hndvideoid Activity instance ID.
+     * @param int $durationms New video length in milliseconds; nothing is changed when it is not known (0).
+     * @return void
+     */
+    public static function recalculate_totals(int $hndvideoid, int $durationms): void {
+        global $DB;
+
+        if ($durationms <= 0) {
+            return;
+        }
+
+        $records = $DB->get_recordset(
+            'hndvideo_progress',
+            ['hndvideoid' => $hndvideoid],
+            '',
+            'id, ranges, watchedms, percent, frontierms'
+        );
+        foreach ($records as $record) {
+            [$watchedms, $percent, $frontierms] = self::get_totals(range_set::from_json($record->ranges), $durationms);
+            if (
+                $watchedms === (int)$record->watchedms
+                && $percent === (int)$record->percent
+                && $frontierms === (int)$record->frontierms
+            ) {
+                continue;
+            }
+            $DB->update_record('hndvideo_progress', (object)[
+                'id' => $record->id,
+                'watchedms' => $watchedms,
+                'percent' => $percent,
+                'frontierms' => $frontierms,
+            ]);
+        }
+        $records->close();
     }
 
     /**

@@ -119,8 +119,14 @@ function hndvideo_update_instance(stdClass $data, ?mod_hndvideo_mod_form $mform 
     $data->maxspeed = isset($data->maxspeed) ? (int)$data->maxspeed : 150;
     $data->resume = isset($data->resume) ? (int)$data->resume : 1;
     $data->pausehidden = isset($data->pausehidden) ? (int)$data->pausehidden : 1;
-    $data->completionpercent = isset($data->completionpercent) ? (int)$data->completionpercent : 0;
-    $data->completionminutes = isset($data->completionminutes) ? (int)$data->completionminutes : 0;
+    foreach (['completionpercent', 'completionminutes'] as $rule) {
+        // While the completion settings are locked the form does not send the rules. The saved ones then stay.
+        if (isset($data->$rule)) {
+            $data->$rule = (int)$data->$rule;
+        } else {
+            unset($data->$rule);
+        }
+    }
     $data->chapters = \mod_hndvideo\local\chapters::normalise($data->chapters ?? null);
     $data->captionsdefault = !empty($data->captionsdefault) ? 1 : 0;
 
@@ -137,7 +143,11 @@ function hndvideo_update_instance(stdClass $data, ?mod_hndvideo_mod_form $mform 
         hndvideo_delete_video_files($cmid);
     }
 
+    $olddurationms = (int)$DB->get_field('hndvideo', 'durationms', ['id' => $data->id], MUST_EXIST);
     $DB->update_record('hndvideo', $data);
+    if ($data->durationms !== $olddurationms) {
+        \mod_hndvideo\local\progress_manager::recalculate_totals($data->id, $data->durationms);
+    }
 
     hndvideo_save_caption_files($data, $cmid);
 
@@ -482,7 +492,7 @@ function hndvideo_pluginfile($course, $cm, $context, $filearea, $args, $forcedow
 }
 
 /**
- * Trigger the course_module_viewed event and update view completion.
+ * Trigger the course_module_viewed event, update view completion and start the record of a first visit.
  *
  * @param stdClass $hndvideo Instance record.
  * @param stdClass $course Course record.
@@ -491,6 +501,8 @@ function hndvideo_pluginfile($course, $cm, $context, $filearea, $args, $forcedow
  * @return void
  */
 function hndvideo_view(stdClass $hndvideo, stdClass $course, $cm, \context_module $context): void {
+    global $USER;
+
     $event = \mod_hndvideo\event\course_module_viewed::create([
         'objectid' => $hndvideo->id,
         'context' => $context,
@@ -502,6 +514,21 @@ function hndvideo_view(stdClass $hndvideo, stdClass $course, $cm, \context_modul
 
     $completion = new \completion_info($course);
     $completion->set_module_viewed($cm);
+
+    // The time allowed for the first report of this visit counts from here, so what is watched is saved even when
+    // the player's own call to start the session is late or fails.
+    if (
+        isloggedin()
+        && !isguestuser()
+        && (int)$hndvideo->durationms > 0
+    ) {
+        try {
+            \mod_hndvideo\local\progress_manager::start_watching($hndvideo, (int)$USER->id);
+        } catch (\moodle_exception $e) {
+            // The page still opens; the player starts the session itself.
+            debugging('Video Progress could not start the record: ' . $e->getMessage(), DEBUG_DEVELOPER);
+        }
+    }
 }
 
 /**

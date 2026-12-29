@@ -79,7 +79,14 @@ class mod_hndvideo_mod_form extends moodleform_mod {
         $mform->addHelpButton('length', 'length', 'mod_hndvideo');
         $mform->hideIf('length', 'sourcetype', 'eq', 'upload');
 
-        $PAGE->requires->js_call_amd('mod_hndvideo/form_length', 'init');
+        // The saved video and its length. After an error the form shows the link that was sent, not the saved one.
+        $savedtype = (string)($this->current->sourcetype ?? '');
+        $savedms = (int)($this->current->durationms ?? 0);
+        $PAGE->requires->js_call_amd('mod_hndvideo/form_length', 'init', [
+            $savedtype,
+            \mod_hndvideo\local\source::canonical_url($savedtype, (string)($this->current->sourceref ?? '')),
+            $savedms > 0 ? \mod_hndvideo\local\source::format_length($savedms) : '',
+        ]);
 
         $mform->addElement('header', 'hndvideosettings', get_string('modulename', 'mod_hndvideo'));
 
@@ -364,6 +371,8 @@ class mod_hndvideo_mod_form extends moodleform_mod {
         }
 
         $needsdurationcheck = ($sourcetype !== 'upload') || $hasvalidfile;
+        // Only a link has a field to type the length in.
+        $isupload = ($sourcetype === 'upload');
 
         $suffix = $this->get_suffix();
         $enabledkey = 'completionpercentenabled' . $suffix;
@@ -375,7 +384,7 @@ class mod_hndvideo_mod_form extends moodleform_mod {
             if (!preg_match('/^\d+$/', $rawpercent) || (int)$rawpercent < 1 || (int)$rawpercent > 100) {
                 $errors[$groupkey] = get_string('completionpercent_invalid', 'mod_hndvideo');
             } else if ($needsdurationcheck && $durationms <= 0) {
-                $errors[$groupkey] = get_string('completionpercent_noduration', 'mod_hndvideo');
+                $errors[$groupkey] = get_string($isupload ? 'completionpercent_noduration' : 'length_needed', 'mod_hndvideo');
             }
         }
 
@@ -388,7 +397,10 @@ class mod_hndvideo_mod_form extends moodleform_mod {
             if (!preg_match('/^\d+$/', $rawminutes) || (int)$rawminutes < 1 || (int)$rawminutes > 600) {
                 $errors[$minutesgroupkey] = get_string('completionminutes_invalid', 'mod_hndvideo');
             } else if ($needsdurationcheck && $durationms <= 0) {
-                $errors[$minutesgroupkey] = get_string('completionpercent_noduration', 'mod_hndvideo');
+                $errors[$minutesgroupkey] = get_string(
+                    $isupload ? 'completionminutes_noduration' : 'length_needed',
+                    'mod_hndvideo'
+                );
             }
         }
 

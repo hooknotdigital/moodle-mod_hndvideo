@@ -172,6 +172,31 @@ final class learner_report_test extends \advanced_testcase {
     }
 
     /**
+     * "Last active" is the time of the learner's last report, also when that report did not use all of its time.
+     */
+    public function test_last_active_is_the_time_of_the_last_report(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $clock = $this->mock_clock_with_frozen();
+        $course = $this->getDataGenerator()->create_course();
+        $video = $this->getDataGenerator()->create_module('hndvideo', ['course' => $course->id, 'durationms' => 10000]);
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+
+        $this->setUser($student);
+        start_watching::execute((int)$video->cmid);
+        $clock->bump(300);
+        report_watched::execute((int)$video->cmid, [['startms' => 0, 'endms' => 5000, 'rate' => 100]], 5000);
+
+        $cm = get_fast_modinfo($course)->get_cm($video->cmid);
+        $record = $DB->get_record('hndvideo', ['id' => $video->id], '*', MUST_EXIST);
+        $report = new learner_report($record, $cm, \context_module::instance($cm->id), 0, learner_report::STATUS_ALL, '');
+        [$fields, $from, $where, $params] = $report->get_sql();
+        $row = $DB->get_record_sql("SELECT {$fields} FROM {$from} WHERE {$where}", $params, MUST_EXIST);
+        $this->assertSame($clock->time(), (int)$row->lastactive);
+    }
+
+    /**
      * When completion is enabled without Video Progress rules, 100% is finished and less is in progress.
      */
     public function test_status_without_custom_completion_rules(): void {
@@ -352,5 +377,41 @@ final class learner_report_test extends \advanced_testcase {
         ]);
         $this->assertSame('3 of 5 learners have finished.', $someleft['finished']);
         $this->assertSame('2 are in progress.', $someleft['breakdown']);
+    }
+
+    /**
+     * The chart reads only learners who have started, without their names or email addresses.
+     */
+    public function test_watching_sql_reads_only_started_learners(): void {
+        global $DB;
+        $this->resetAfterTest();
+
+        $clock = $this->mock_clock_with_frozen();
+        $course = $this->getDataGenerator()->create_course();
+        $video = $this->getDataGenerator()->create_module('hndvideo', [
+            'course' => $course->id,
+            'durationms' => 10000,
+        ]);
+        $started = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $opened = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $this->getDataGenerator()->create_and_enrol($course, 'student');
+
+        $this->watch_from_start($clock, $started, (int)$video->cmid, 5000);
+        $this->setUser($opened);
+        start_watching::execute((int)$video->cmid);
+
+        $cm = get_fast_modinfo($course)->get_cm($video->cmid);
+        $record = $DB->get_record('hndvideo', ['id' => $video->id], '*', MUST_EXIST);
+        $report = new learner_report($record, $cm, \context_module::instance($cm->id));
+        [$sql, $params] = $report->get_watching_sql();
+        $rows = $DB->get_records_sql($sql, $params);
+
+        $this->assertSame([(int)$started->id], array_map('intval', array_keys($rows)));
+        $row = reset($rows);
+        $this->assertSame(
+            ['id', 'watchedms', 'lastpositionms', 'ranges', 'playcounts', 'status'],
+            array_keys((array)$row)
+        );
+        $this->assertSame(learner_report::STATUS_INPROGRESS, $row->status);
     }
 }

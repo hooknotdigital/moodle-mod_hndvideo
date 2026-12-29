@@ -406,9 +406,26 @@ const probeDurationForSource = async(sourcetype, link) => {
 };
 
 /**
- * Initialise automatic duration probing on the Video Progress module form.
+ * Return a text that is the same for every link to one video, or null if the link is not complete.
+ *
+ * @param {string} sourcetype Source type.
+ * @param {string} link Trimmed link value.
+ * @returns {string|null}
  */
-export const init = () => {
+const videoKey = (sourcetype, link) => {
+    const parsers = {youtube: parseYouTubeId, vimeo: parseVimeoEmbedUrl, url: parseDirectUrl};
+    const id = parsers[sourcetype] ? parsers[sourcetype](link) : null;
+    return id ? `${sourcetype} ${id}` : null;
+};
+
+/**
+ * Initialise automatic duration probing on the Video Progress module form.
+ *
+ * @param {string} savedType Saved source type, or an empty string for a new activity.
+ * @param {string} savedLink Saved link, or an empty string.
+ * @param {string} savedLength Saved length as the form shows it, or an empty string when it is not known.
+ */
+export const init = (savedType = '', savedLink = '', savedLength = '') => {
     const sourceSelect = document.querySelector('select[name="sourcetype"]');
     const linkInput = document.querySelector('input[name="sourcelink"]');
     const lengthInput = document.querySelector('input[name="length"]');
@@ -429,11 +446,35 @@ export const init = () => {
         statusArea.classList.toggle('text-danger', on);
     };
 
-    let filledByScript = false;
     let debounceTimer = null;
     let activeRequestId = 0;
 
-    const canAutoFill = () => lengthInput.value.trim() === '' || filledByScript;
+    const currentKey = () => videoKey(sourceSelect.value, linkInput.value.trim());
+    const canAutoFill = () => lengthInput.value.trim() === '';
+
+    // The video that the length in the field belongs to, or null when somebody typed the length. After an error
+    // the form comes back with the link that was sent, so the saved length is matched with the saved link.
+    const savedKey = savedLength === '' ? null : videoKey(savedType, savedLink);
+    let lengthKey = null;
+    if (!canAutoFill()) {
+        lengthKey = savedKey !== null && lengthInput.value.trim() === savedLength ? savedKey : currentKey();
+    }
+
+    // Take the length out as soon as the link no longer names its video, so that it cannot be saved with another
+    // one. The saved length comes back with the saved link.
+    const matchLengthToLink = () => {
+        const key = currentKey();
+        if (lengthKey !== null && key !== lengthKey) {
+            lengthKey = null;
+            lengthInput.value = '';
+            statusArea.textContent = '';
+        }
+        if (savedKey !== null && key === savedKey && canAutoFill()) {
+            lengthKey = savedKey;
+            lengthInput.value = savedLength;
+            statusArea.textContent = '';
+        }
+    };
 
     const runProbe = async() => {
         const requestId = ++activeRequestId;
@@ -459,17 +500,13 @@ export const init = () => {
             if (!Number.isFinite(durationSec) || durationSec < MIN_DURATION_SEC || durationSec > MAX_DURATION_SEC) {
                 throw new Error('Duration out of range');
             }
-            filledByScript = true;
+            lengthKey = videoKey(sourcetype, link);
             setWarning(false);
             lengthInput.value = formatInputLength(durationSec);
             statusArea.textContent = await getString('length_found', 'mod_hndvideo', formatDisplayLength(durationSec));
         } catch (err) {
             if (requestId !== activeRequestId || !canAutoFill()) {
                 return;
-            }
-            if (filledByScript) {
-                lengthInput.value = '';
-                filledByScript = false;
             }
             const unavailable = Boolean(err && err.unavailable);
             setWarning(unavailable);
@@ -483,17 +520,29 @@ export const init = () => {
     };
 
     lengthInput.addEventListener('input', () => {
-        filledByScript = false;
+        lengthKey = null;
         activeRequestId += 1;
         statusArea.textContent = '';
     });
 
-    linkInput.addEventListener('input', scheduleProbe);
+    linkInput.addEventListener('input', () => {
+        // An answer about the link before this change must not fill the field.
+        activeRequestId += 1;
+        matchLengthToLink();
+        scheduleProbe();
+    });
     sourceSelect.addEventListener('change', () => {
         activeRequestId += 1;
         statusArea.textContent = '';
+        matchLengthToLink();
         if (sourceSelect.value !== 'upload' && linkInput.value.trim() !== '' && canAutoFill()) {
             scheduleProbe();
         }
     });
+
+    matchLengthToLink();
+    // The form can open with a link and no length, for example after it was saved before the length was found.
+    if (sourceSelect.value !== 'upload' && linkInput.value.trim() !== '' && canAutoFill()) {
+        scheduleProbe();
+    }
 };
